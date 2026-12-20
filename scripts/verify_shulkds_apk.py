@@ -8,7 +8,7 @@ from zipfile import ZipFile
 UPSTREAM_SHA256 = "692a2ca381fb7912d2897bacab6cf81521c22a665bb73c0b222a0b60ea6ecb1e"
 REQUIRED = {
     "lib/arm64-v8a/libhorizon_android.so",
-    "lib/arm64-v8a/libhorizon_core.so",
+    "lib/arm64-v8a/libc++_shared.so",
     "lib/arm64-v8a/libstarling_java.so",
     "lib/arm64-v8a/libstarling_javac.so",
     "assets/prepare-kit.zip",
