@@ -19,6 +19,7 @@ import com.biomeria.launcher.ui.components.LauncherButton
 internal fun GameQuickMenu(
     canOpenInventory: Boolean,
     hasMap: Boolean,
+    hasSharing: Boolean,
     mapVisible: Boolean,
     onClose: () -> Unit,
     onInventory: () -> Unit,
@@ -47,8 +48,8 @@ internal fun GameQuickMenu(
                     LauncherButton("Pausa", onPause, Modifier.weight(1f))
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    LauncherButton("Sala LAN", onLan, Modifier.weight(1f), enabled = hasMap && canOpenInventory)
-                    LauncherButton("Por internet", onInternet, Modifier.weight(1f), enabled = hasMap)
+                    LauncherButton("Sala LAN", onLan, Modifier.weight(1f), enabled = hasSharing && canOpenInventory)
+                    LauncherButton("Por internet", onInternet, Modifier.weight(1f), enabled = hasSharing)
                 }
                 LauncherButton("Volver", onClose, Modifier.focusRequester(focus), primary = true)
             }

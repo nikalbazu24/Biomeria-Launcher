@@ -1,5 +1,6 @@
 package com.biomeria.launcher.data
 
+import com.biomeria.launcher.engine.rust.bundledRustEngine
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -258,7 +259,7 @@ class InstanceStorage(private val context: Context) {
         ),
         GameInstance(
             id = "rust-120fps",
-            title = "Starling",
+            title = bundledRustEngine.title,
             engine = EngineType.RUST,
             version = STARLING_MINECRAFT_VERSION,
             loader = EngineType.RUST.defaultLoader

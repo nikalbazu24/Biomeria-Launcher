@@ -64,7 +64,9 @@ import com.biomeria.launcher.engine.java.GameHudSettings
 import com.biomeria.launcher.engine.java.PanelMapSource
 import com.biomeria.launcher.engine.java.PanelPage
 import com.biomeria.launcher.engine.java.DUAL_SCREEN_MOD
-import com.biomeria.launcher.engine.java.supportsDualInventory
+import com.biomeria.launcher.engine.java.panelMode
+import com.biomeria.launcher.engine.java.PanelMode
+import com.biomeria.launcher.engine.java.PANEL_MODE
 import com.biomeria.launcher.engine.java.DEFAULT_JAVA_HEAP_MB
 import com.biomeria.launcher.engine.java.JavaRenderer
 import com.biomeria.launcher.engine.java.RenderScale
@@ -143,7 +145,8 @@ fun JavaLaunchScreen(
             settings.getFloat("pause-opacity-" + instance.id, .65f).coerceIn(.15f, 1f),
             settings.getBoolean("dual-screen-" + instance.id, settings.getBoolean("dual-screen-default", false)),
             settings.getBoolean("panel-crafting-" + instance.id, true),
-            PanelPage.fromPreference(settings.getString("panel-home-" + instance.id, null)),
+            PanelPage.fromPreference(settings.getString("panel-home-" + instance.id,
+                if (com.biomeria.launcher.BuildConfig.SHULKDS_EXPERIMENTAL) PanelPage.MAP.name else null)),
             PanelMapSource.fromPreference(settings.getString("panel-map-" + instance.id, null)),
             settings.getBoolean("panel-compact-" + instance.id, false),
             settings.getBoolean("panel-chests-" + instance.id, true),
@@ -271,9 +274,11 @@ fun JavaLaunchScreen(
                 val gameDir = File(context.filesDir, "instances/" + instance.id)
                 val scrollScale = withContext(Dispatchers.IO) { applyMinecraftOptions(gameDir, language, hud.minecraftTutorial) }
                 val classpath = runtimeManager.buildClasspath(ready)
-                val dualScreenMod = if (supportsDualInventory(instance.version, instance.configuredModLoader)) {
-                    runtimeManager.dualScreenMod().absolutePath
-                } else null
+                val panel = panelMode(instance.version, instance.configuredModLoader).takeIf {
+                    it == PanelMode.FABRIC_MOD || (com.biomeria.launcher.BuildConfig.SHULKDS_EXPERIMENTAL &&
+                        File(installed.javaHomeDir, "lib/libinstrument.so").isFile)
+                }
+                val dualScreenMod = panel?.let { runtimeManager.dualScreenMod(it).absolutePath }
                 val playerUuid = UUID.nameUUIDFromBytes("OfflinePlayer:$playerName".toByteArray(Charsets.UTF_8))
                 val gameArgs = runtimeManager.buildMinecraftArgs(
                     instance.id, if (ready.neoForgePlan == null) instance.version else "neoforge-$NEOFORGE_VERSION",
@@ -302,7 +307,10 @@ fun JavaLaunchScreen(
                     putExtra("GAMEPAD_BINDINGS", encodeGamepadActions(bindings))
                     putExtra("HOTBAR_SCROLL_SCALE", scrollScale)
                     putExtra("GAME_HUD", hud.toBundle())
-                    if (dualScreenMod != null) putExtra(DUAL_SCREEN_MOD, dualScreenMod)
+                    if (dualScreenMod != null && panel != null) {
+                        putExtra(DUAL_SCREEN_MOD, dualScreenMod)
+                        putExtra(PANEL_MODE, panel.name)
+                    }
                 })
             } catch (error: CancellationException) {
                 throw error
@@ -481,7 +489,8 @@ fun JavaLaunchScreen(
         bindings, { mapping ->
             bindings = mapping
             settings.edit().putString("controls-" + instance.id, encodeGamepadActions(mapping)).apply()
-        }, hud, ::saveHud, { showControls = false }
+        }, hud, ::saveHud, { showControls = false }, portable = com.biomeria.launcher.BuildConfig.SHULKDS_EXPERIMENTAL &&
+            panelMode(instance.version, instance.configuredModLoader) != PanelMode.FABRIC_MOD
     )
 
 }

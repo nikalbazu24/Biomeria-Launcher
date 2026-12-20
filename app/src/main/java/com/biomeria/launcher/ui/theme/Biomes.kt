@@ -1,5 +1,6 @@
 package com.biomeria.launcher.ui.theme
 
+import com.biomeria.launcher.engine.rust.bundledRustEngine
 import androidx.annotation.DrawableRes
 import androidx.compose.ui.graphics.Color
 import com.biomeria.launcher.R
@@ -18,7 +19,7 @@ internal val EngineType.engineLabel: String
     get() = when (this) {
         EngineType.JAVA -> "Java"
         EngineType.BEDROCK -> "Bedrock"
-        EngineType.RUST -> "Starling"
+        EngineType.RUST -> bundledRustEngine.title
     }
 
 internal val EngineType.biomeLabel: String get() = "$biomeName · $engineLabel"

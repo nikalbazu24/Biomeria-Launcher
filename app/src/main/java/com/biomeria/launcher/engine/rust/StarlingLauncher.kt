@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
+import com.biomeria.launcher.BuildConfig
 import com.biomeria.launcher.data.GameInstance
 import io.github.juanluci.starling.DiagnosticsActivity
 import io.github.juanluci.starling.LauncherActivity
@@ -11,10 +12,21 @@ import io.github.juanluci.starling.BiomeriaProfiles
 import java.io.File
 
 internal const val STARLING_MINECRAFT_VERSION = "26.3"
-private const val STARLING_VERSION = "0.9.0"
+internal enum class RustEngine(val title: String) {
+    STARLING("Starling"), SHULKDS("ShulkDS")
+}
 
-internal data class StarlingInstallation(val version: String?, val canOpen: Boolean) {
-    val label: String get() = listOfNotNull("Rust integrado", version?.let { "Starling $it" }).joinToString(" · ")
+internal val bundledRustEngine = if (BuildConfig.SHULKDS_EXPERIMENTAL) RustEngine.SHULKDS else RustEngine.STARLING
+
+internal data class StarlingInstallation(
+    val version: String?,
+    val canOpen: Boolean,
+    val engine: RustEngine = RustEngine.STARLING
+) {
+    val label: String get() = listOfNotNull(
+        "Rust integrado", version?.let { "${engine.title} $it" },
+        "experimental".takeIf { engine == RustEngine.SHULKDS }
+    ).joinToString(" · ")
 }
 
 internal fun StarlingInstallation?.launchProblem(): String? = when {
@@ -23,11 +35,13 @@ internal fun StarlingInstallation?.launchProblem(): String? = when {
 }
 
 internal class StarlingLauncher(private val activity: Activity) {
-    fun detect(): StarlingInstallation = StarlingInstallation(STARLING_VERSION,
-        File(activity.applicationInfo.nativeLibraryDir, "libhorizon_android.so").isFile)
+    fun detect(): StarlingInstallation = StarlingInstallation(BuildConfig.RUST_ENGINE_VERSION,
+        File(activity.applicationInfo.nativeLibraryDir, "libhorizon_android.so").isFile, bundledRustEngine)
 
     fun open(instance: GameInstance, mod: Uri? = null): String? {
         detect().launchProblem()?.let { return it }
+        if (mod != null && bundledRustEngine == RustEngine.SHULKDS)
+            return "La importación de mods nativos está desactivada en esta prueba."
         val launch = Intent(activity, LauncherActivity::class.java).forInstance(instance)
         if (mod != null) {
             launch.action = Intent.ACTION_VIEW

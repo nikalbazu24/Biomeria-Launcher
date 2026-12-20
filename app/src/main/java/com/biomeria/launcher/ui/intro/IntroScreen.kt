@@ -51,6 +51,8 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.biomeria.launcher.R
+import com.biomeria.launcher.engine.rust.RustEngine
+import com.biomeria.launcher.engine.rust.bundledRustEngine
 import com.biomeria.launcher.data.InstanceStorage
 import com.biomeria.launcher.ui.components.BlockButton
 import com.biomeria.launcher.ui.components.BlockButtons
@@ -80,11 +82,14 @@ private val Gold = Color(0xFFF5E663)
 
 private data class Biome(val name: String, val engine: String, val color: Color, val text: String, val image: Int)
 
+private val shulkdsIntro = bundledRustEngine == RustEngine.SHULKDS
 private val biomes = listOf(
     Biome("Bosque", "Java", Green, "Minecraft Java con mods de Fabric, Quilt o NeoForge, mapa con marcas y pantalla dual.", R.drawable.biomeria_valley),
     Biome("Océano", "Bedrock", Color(0xFF4FB3D9),
         "Abre la app oficial de Minecraft Bedrock que ya tienes instalada.", R.drawable.biome_ocean),
-    Biome("Nether", "Starling", Color(0xFFF07D4A), "Un motor nativo hecho para consolas Android, liviano y pensado para correr fluido.",
+    Biome("Nether", bundledRustEngine.title, Color(0xFFF07D4A),
+        if (shulkdsIntro) "Prueba el motor Rust con una o dos pantallas. Tus partidas de prueba quedan separadas de Biomeria estable."
+        else "Un motor nativo hecho para consolas Android, liviano y pensado para correr fluido.",
         R.drawable.biome_nether)
 )
 
@@ -120,9 +125,10 @@ private val heads = listOf(
 private val starts = listOf(
     Triple("Crear un mundo Java", "Con Fabric y mods de rendimiento recomendados.", Green),
     Triple("Abrir Minecraft Bedrock", "Usa la app oficial que ya tienes instalada.", Color(0xFF4FB3D9)),
-    Triple("Explorar por mi cuenta", "Ir directo a Mis mundos.", Gold)
+    if (shulkdsIntro) Triple("Probar ShulkDS", "Ir a la tarjeta del Nether en Mis mundos.", Color(0xFFF07D4A))
+    else Triple("Explorar por mi cuenta", "Ir directo a Mis mundos.", Gold)
 )
-private val startLabels = listOf("Crear mi primer mundo", "Abrir Bedrock", "Entrar a Biomeria")
+private val startLabels = listOf("Crear mi primer mundo", "Abrir Bedrock", if (shulkdsIntro) "Ir al Nether" else "Entrar a Biomeria")
 private val stepNames = listOf("Bienvenida", "Biomas", "Cuenta", "Perfil", "Mando y pantallas", "Primer paso")
 private val stepColors = listOf(Green, Color(0xFF4FB3D9), Gold, Color(0xFFE0B48C), Color(0xFFF07D4A), Color(0xFFA6E07E))
 private val optionCount = mapOf(1 to 3, 2 to 3, 3 to 4, 4 to 2, 5 to 3)
@@ -151,7 +157,7 @@ internal fun IntroScreen(onFinished: (IntroResult) -> Unit) {
     var dual by rememberSaveable {
         mutableStateOf(if (com.biomeria.launcher.data.DeviceProfile.detect(context).dual) 0 else 1)
     }
-    var start by rememberSaveable { mutableStateOf(0) }
+    var start by rememberSaveable { mutableStateOf(if (shulkdsIntro) IntroStart.EXPLORE.ordinal else 0) }
     var name by rememberSaveable { mutableStateOf(validName(saved.playerName).ifBlank { "Jugador" }) }
 
     fun finish() {
@@ -195,7 +201,7 @@ internal fun IntroScreen(onFinished: (IntroResult) -> Unit) {
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
     val background = when {
         step == 1 -> biome
-        step == 5 && !done -> listOf(0, 1, 0)[start]
+        step == 5 && !done -> listOf(0, 1, if (shulkdsIntro) 2 else 0)[start]
         else -> 0
     }
 

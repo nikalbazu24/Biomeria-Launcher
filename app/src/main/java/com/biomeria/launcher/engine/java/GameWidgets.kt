@@ -20,7 +20,7 @@ import kotlinx.coroutines.withContext
 import kotlin.math.floor
 
 @Composable
-internal fun GameWidgets(hud: GameHudSettings, fps: Int?, bridge: DualScreenBridge?, modifier: Modifier = Modifier) {
+internal fun GameWidgets(hud: GameHudSettings, fps: Int?, bridge: DualScreenBridge?, modifier: Modifier = Modifier, lowerScreen: Boolean = false) {
     val context = LocalContext.current
     var battery by remember { mutableStateOf<Int?>(null) }
     var position by remember(bridge) { mutableStateOf<TerrainPosition?>(null) }
@@ -41,8 +41,8 @@ internal fun GameWidgets(hud: GameHudSettings, fps: Int?, bridge: DualScreenBrid
             }
         }
     }
-    // The FPS counter has its own small spot in the top-left corner (FpsCounter).
     val labels = buildList {
+        if (lowerScreen && hud.showFps) add("${fps ?: "—"} FPS")
         if (hud.showCoordinates) position?.let { add("X ${floor(it.x).toInt()}   Y ${floor(it.y).toInt()}   Z ${floor(it.z).toInt()}") }
         if (hud.showBattery) battery?.let { add("Batería $it%") }
     }

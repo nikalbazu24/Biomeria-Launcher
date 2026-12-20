@@ -16,7 +16,64 @@ private const val SNAPSHOT_MAX_AGE_MS = 1800L
 private const val SNAPSHOT_CLOCK_TOLERANCE_MS = 150L
 private const val SNAPSHOT_GAP_GRACE_MS = 400L
 
-internal fun supportsDualInventory(version: String, loader: String?) = version == "1.21.4" && loader == "fabric"
+internal const val PANEL_MODE = "BIOMERIA_PANEL_MODE"
+internal enum class PanelMode(val namespace: String) {
+    FABRIC_MOD("fabric-mod"), INTERMEDIARY("intermediary"), VANILLA("vanilla"), NEOFORGE("neoforge")
+}
+
+internal fun panelMode(version: String, loader: String?): PanelMode? = when {
+    version !in supportedVersions -> null
+    version == "1.21.4" && loader == "fabric" -> PanelMode.FABRIC_MOD
+    loader == "fabric" || loader == "quilt" -> PanelMode.INTERMEDIARY
+    loader == "neoforge" && version == NEOFORGE_GAME_VERSION -> PanelMode.NEOFORGE
+    loader == null || loader == "vanilla" -> PanelMode.VANILLA
+    else -> null
+}
+
+internal fun panelArguments(mode: PanelMode, version: String, jar: File): List<String> =
+    if (mode == PanelMode.FABRIC_MOD) listOf("-Dfabric.addMods=" + jar.absolutePath)
+    else listOf("-javaagent:" + jar.absolutePath, "-Dbiomeria.panel.namespace=" + mode.namespace,
+        "-Dbiomeria.panel.version=" + version)
+
+internal data class WorldReadings(val yaw: Float?, val ticks: Int?, val dimension: String, val biome: String)
+
+internal fun worldClock(ticks: Int): String {
+    val minutes = ((ticks % 24000 + 6000) % 24000) * 60 / 1000
+    return String.format(Locale.ROOT, "%02d:%02d", minutes / 60, minutes % 60)
+}
+
+internal fun worldLabel(id: String): String = when (id) {
+    "minecraft:overworld" -> "Superficie"
+    "minecraft:the_nether" -> "Nether"
+    "minecraft:the_end" -> "End"
+    "minecraft:plains" -> "Llanura"
+    "minecraft:sunflower_plains" -> "Llanura de girasoles"
+    "minecraft:forest" -> "Bosque"
+    "minecraft:flower_forest" -> "Bosque florido"
+    "minecraft:birch_forest" -> "Bosque de abedules"
+    "minecraft:dark_forest" -> "Bosque oscuro"
+    "minecraft:cherry_grove" -> "Cerezal"
+    "minecraft:pale_garden" -> "Jardín pálido"
+    "minecraft:jungle" -> "Jungla"
+    "minecraft:savanna" -> "Sabana"
+    "minecraft:swamp" -> "Pantano"
+    "minecraft:mangrove_swamp" -> "Manglar"
+    "minecraft:desert" -> "Desierto"
+    "minecraft:river" -> "Río"
+    "minecraft:beach" -> "Playa"
+    "minecraft:meadow" -> "Pradera"
+    "minecraft:ocean" -> "Océano"
+    "minecraft:deep_ocean" -> "Océano profundo"
+    "minecraft:snowy_plains" -> "Llanura nevada"
+    "minecraft:nether_wastes" -> "Desiertos del Nether"
+    "minecraft:crimson_forest" -> "Bosque carmesí"
+    "minecraft:warped_forest" -> "Bosque distorsionado"
+    "minecraft:soul_sand_valley" -> "Valle de arena de almas"
+    "minecraft:basalt_deltas" -> "Deltas de basalto"
+    "minecraft:deep_dark" -> "Oscuridad profunda"
+    "minecraft:lush_caves" -> "Cuevas frondosas"
+    else -> id.substringAfter(':').replace('_', ' ').replaceFirstChar { it.uppercase() }
+}
 
 internal enum class PanelPage(val label: String, val canStart: Boolean = true) {
     INVENTORY("Inventario"), CRAFT("Crafteo"), MAP("Mapa"), STORAGE("Contenedor", false), OPTIONS("Opciones", false);
@@ -77,7 +134,8 @@ internal data class PanelInventory(
     val mapRevision: Int,
     val recipeBookAvailable: Boolean,
     val menuTitle: String,
-    val furnace: PanelFurnace?
+    val furnace: PanelFurnace?,
+    val readings: WorldReadings? = null
 )
 
 internal data class PanelSnapshot(val inventory: PanelInventory?)
@@ -106,7 +164,9 @@ internal enum class PanelCommand(val wireName: String) {
     PLACE_ALL("recipeall")
 }
 
-internal class DualScreenBridge(val directory: File, val terrainDirectory: File? = null) {
+internal class DualScreenBridge(val directory: File, val terrainDirectory: File? = null,
+    val mode: PanelMode = PanelMode.FABRIC_MOD) {
+    val portable get() = mode != PanelMode.FABRIC_MOD
     private val sequence = AtomicLong()
 
     fun readInventory(nowMillis: Long? = null): PanelInventory? = readSnapshot(nowMillis)?.inventory
@@ -279,8 +339,8 @@ internal class DualScreenBridge(val directory: File, val terrainDirectory: File?
     }
 
     companion object {
-        fun create(cache: File, terrainDirectory: File? = null): DualScreenBridge =
-            DualScreenBridge(Files.createTempDirectory(cache.toPath(), "dual-screen-").toFile(), terrainDirectory)
+        fun create(cache: File, terrainDirectory: File? = null, mode: PanelMode = PanelMode.FABRIC_MOD): DualScreenBridge =
+            DualScreenBridge(Files.createTempDirectory(cache.toPath(), "dual-screen-").toFile(), terrainDirectory, mode)
     }
 }
 
@@ -325,9 +385,18 @@ private fun decodePanelSnapshot(input: DataInputStream): PanelSnapshot? {
         if (count != layout.slotCount + 1) return null
         List(count) { input.readUTF().takeIf { it.length <= 128 } ?: throw IOException("Invalid item id") }
     } else null
+    val readings = if (input.available() > 0) {
+        if (input.readInt() != 0x48445531) return null
+        val yaw = input.readFloat().takeIf { it.isFinite() }
+        val ticks = input.readInt().takeIf { it in 0..23999 }
+        fun resource(): String = input.readUTF().takeIf { it.length <= 128 && it.all { c ->
+            c in 'a'..'z' || c in '0'..'9' || c in "_:./-"
+        } }.orEmpty()
+        WorldReadings(yaw, ticks, resource(), resource())
+    } else null
     fun withId(stack: PanelStack, index: Int) = ids?.getOrNull(index)?.let { stack.copy(id = it) } ?: stack
     return PanelSnapshot(PanelInventory(generation, interactive, layout, selected,
         kotlin.math.floor(x).toInt(), kotlin.math.floor(y).toInt(), kotlin.math.floor(z).toInt(),
         withId(held, 0), slots.mapIndexed { index, stack -> withId(stack, index + 1) }, mapRevision, recipeBookAvailable,
-        menuTitle, furnace))
+        menuTitle, furnace, readings))
 }

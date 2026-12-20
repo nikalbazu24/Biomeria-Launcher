@@ -20,6 +20,27 @@ internal data class PanelRecipe(
     /** Newly unlocked and not looked at yet, as Minecraft's own book marks it. */
     val isNew: Boolean = false
 )
+
+/** Keep the inspected tile under the pointer while inventory updates change craftability. */
+internal fun prioritizeCraftable(
+    recipes: List<PanelRecipe>,
+    selectedId: Int? = null,
+    selectedIndex: Int = 0
+): List<PanelRecipe> {
+    val (ready, other) = recipes.partition { it.state == PanelRecipeState.READY }
+    val ordered = ArrayList<PanelRecipe>(recipes.size)
+    ordered.addAll(ready)
+    ordered.addAll(other)
+    if (selectedId != null) {
+        val from = ordered.indexOfFirst { it.id == selectedId }
+        if (from >= 0 && from != selectedIndex) {
+            val selected = ordered.removeAt(from)
+            ordered.add(selectedIndex.coerceIn(0, ordered.size), selected)
+        }
+    }
+    return ordered
+}
+
 internal data class PanelRecipeBook(
     val generation: Long,
     val modifiedAt: Long,

@@ -62,6 +62,8 @@ import com.biomeria.launcher.engine.java.MojangDownloader
 import com.biomeria.launcher.engine.java.supportsJavaLoader
 import com.biomeria.launcher.engine.rust.StarlingInstallation
 import com.biomeria.launcher.engine.rust.StarlingLauncher
+import com.biomeria.launcher.engine.rust.RustEngine
+import com.biomeria.launcher.engine.rust.bundledRustEngine
 import com.biomeria.launcher.ui.components.BlockButton
 import com.biomeria.launcher.ui.components.ControlShape
 import com.biomeria.launcher.ui.components.LauncherButton
@@ -185,7 +187,11 @@ internal fun HubScreen(
         when (start) {
             com.biomeria.launcher.ui.intro.IntroStart.CREATE_JAVA -> showNew = true
             com.biomeria.launcher.ui.intro.IntroStart.OPEN_BEDROCK -> onOpenBedrock()?.let(::notify)
-            com.biomeria.launcher.ui.intro.IntroStart.EXPLORE -> Unit
+            com.biomeria.launcher.ui.intro.IntroStart.EXPLORE -> {
+                if (bundledRustEngine == RustEngine.SHULKDS) {
+                    selectedId = instances.firstOrNull { it.engine == EngineType.RUST }?.id
+                }
+            }
         }
     }
 
@@ -272,6 +278,8 @@ internal fun HubScreen(
         }
     }
     LaunchedEffect(downloads) {
+        // The experimental welcome path goes to Rust. Java can still be prepared on demand.
+        if (bundledRustEngine == RustEngine.SHULKDS) return@LaunchedEffect
         val sample = instances.firstOrNull { it.id == "survival-mods-java" }
         if (sample != null && withContext(Dispatchers.IO) {
             MojangDownloader(context).prepared(sample.id, sample.version, sample.loader) == null

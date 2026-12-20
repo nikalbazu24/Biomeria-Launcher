@@ -1,5 +1,6 @@
 package com.biomeria.launcher.ui.hub
 
+import com.biomeria.launcher.engine.rust.bundledRustEngine
 import com.biomeria.launcher.ui.components.BiomeriaDialog
 import android.content.ActivityNotFoundException
 import android.net.Uri
@@ -62,9 +63,9 @@ internal fun StarlingDiagnosticsDialog(
         } catch (error: CancellationException) {
             throw error
         } catch (error: SecurityException) {
-            errorMessage = "Android no pudo leer el ZIP. Vuelve a compartirlo desde Starling."
+            errorMessage = "Android no pudo leer el ZIP. Vuelve a compartirlo desde ${bundledRustEngine.title}."
         } catch (error: Exception) {
-            errorMessage = error.message ?: "No se pudo leer el diagnóstico de Starling."
+            errorMessage = error.message ?: "No se pudo leer el diagnóstico de ${bundledRustEngine.title}."
         } finally {
             busy = false
             if (sharedReport != null) onConsume(sharedReport)
@@ -76,13 +77,13 @@ internal fun StarlingDiagnosticsDialog(
 
     BiomeriaDialog(
         onDismissRequest = { if (!busy) onDismiss() },
-        title = { Text("Diagnóstico de Starling") },
+        title = { Text("Diagnóstico de ${bundledRustEngine.title}") },
         text = {
             Column(Modifier.fillMaxWidth().heightIn(max = 360.dp).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Desde el diagnóstico de Starling, exporta y comparte el ZIP. Elige Biomeria en el menú de Android.")
+                Text("Desde el diagnóstico de ${bundledRustEngine.title}, exporta y comparte el ZIP. Elige Biomeria en el menú de Android.")
                 if (installation?.canOpen == true) {
-                    LauncherButton("Abrir diagnóstico de Starling", { errorMessage = launcher.openDiagnostics(instance) }, enabled = !busy)
+                    LauncherButton("Abrir diagnóstico de ${bundledRustEngine.title}", { errorMessage = launcher.openDiagnostics(instance) }, enabled = !busy)
                 }
                 LauncherButton("Importar ZIP", {
                     try {
@@ -117,7 +118,7 @@ internal fun StarlingDiagnosticsDialog(
         dismissButton = {
             if (!log.isNullOrEmpty()) {
                 val label = if (log.length > MAX_CLIPBOARD_CHARS) "Copiar final del registro" else "Copiar registro"
-                LauncherButton(label, { context.copyText("Diagnóstico de Starling", log.takeLast(MAX_CLIPBOARD_CHARS)) }, enabled = !busy)
+                LauncherButton(label, { context.copyText("Diagnóstico de ${bundledRustEngine.title}", log.takeLast(MAX_CLIPBOARD_CHARS)) }, enabled = !busy)
             }
         },
         confirmButton = { LauncherButton("Cerrar", onDismiss, primary = true, enabled = !busy) }

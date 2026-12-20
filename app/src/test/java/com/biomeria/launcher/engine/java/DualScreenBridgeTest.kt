@@ -226,11 +226,52 @@ class DualScreenBridgeTest {
     }
 
     @Test
-    fun fullPanelUsesThePinnedVersionAndLoader() {
-        assertTrue(supportsDualInventory("1.21.4", "fabric"))
-        assertFalse(supportsDualInventory("1.21.4", "neoforge"))
-        assertFalse(supportsDualInventory("1.21.4", null))
-        assertFalse(supportsDualInventory("1.21.5", "fabric"))
+    fun everyPlayableJavaVersionHasAnExplicitAdapter() {
+        assertEquals(22, supportedVersions.distinct().size)
+        for (version in supportedVersions) {
+            for (loader in javaLoaders(version)) {
+                val mode = requireNotNull(panelMode(version, loader.lowercase()))
+                val args = panelArguments(mode, version, File(temporary.root, "panel.jar"))
+                assertEquals(mode == PanelMode.FABRIC_MOD, args.any { it.startsWith("-Dfabric.addMods=") })
+                assertEquals(mode != PanelMode.FABRIC_MOD, args.any { it.startsWith("-javaagent:") })
+                if (mode != PanelMode.FABRIC_MOD) assertTrue("-Dbiomeria.panel.version=$version" in args)
+            }
+        }
+        assertEquals(PanelMode.FABRIC_MOD, panelMode("1.21.4", "fabric"))
+        assertEquals(PanelMode.INTERMEDIARY, panelMode("1.19.2", "quilt"))
+        assertEquals(PanelMode.VANILLA, panelMode("1.18.2", null))
+        assertEquals(PanelMode.NEOFORGE, panelMode("1.21.4", "neoforge"))
+        assertNull(panelMode("1.21.5", "neoforge"))
+        assertNull(panelMode("1.21.4", "forge"))
+        assertNull(panelMode("../bad", null))
+    }
+
+    @Test
+    fun worldTimeAndTelemetryAreBackwardCompatible() {
+        assertEquals("06:00", worldClock(0))
+        assertEquals("12:00", worldClock(6000))
+        assertEquals("00:00", worldClock(18000))
+        assertEquals("05:59", worldClock(23999))
+        val bridge = DualScreenBridge.create(temporary.root)
+        val ids = List(47) { "" }
+        writeSnapshot(bridge.directory, ids = ids)
+        assertNull(requireNotNull(bridge.readInventory()).readings)
+        val file = File(bridge.directory, "snapshot")
+        DataOutputStream(java.io.FileOutputStream(file, true)).use {
+            it.writeInt(0x48445531)
+            it.writeFloat(-90f)
+            it.writeInt(6000)
+            it.writeUTF("minecraft:the_nether")
+            it.writeUTF("minecraft:soul_sand_valley")
+        }
+        val reading = requireNotNull(bridge.readInventory()?.readings)
+        assertEquals("Nether", worldLabel(reading.dimension))
+        assertEquals("Valle de arena de almas", worldLabel(reading.biome))
+        assertEquals("Crystal forest", worldLabel("custom:crystal_forest"))
+        assertEquals("E", mapHeading(requireNotNull(reading.yaw)))
+        assertEquals(6000, reading.ticks)
+        java.io.RandomAccessFile(file, "rw").use { it.setLength(file.length() - 1) }
+        assertNull(bridge.readInventory())
     }
 
     @Test

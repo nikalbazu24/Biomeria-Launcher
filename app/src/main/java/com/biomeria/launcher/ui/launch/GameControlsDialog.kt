@@ -25,7 +25,8 @@ internal fun GameControlsDialog(
     onBindings: (Map<Int, GamepadAction>) -> Unit,
     hud: GameHudSettings,
     onHud: (GameHudSettings) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    portable: Boolean = false
 ) {
     BiomeriaDialog(
         width = 680.dp,
@@ -43,9 +44,10 @@ internal fun GameControlsDialog(
                     Switch(hud.dualScreen, { onHud(hud.copy(dualScreen = it)) })
                 }
                 if (hud.dualScreen) {
-                    Text("Inventario, crafteo y mapas disponibles en Java 1.21.4 con Fabric.",
+                    Text(if (portable) "Panel experimental de Java. En Mapa puedes mover u ocultar la barra rápida. El libro de recetas y algunos contenedores dependen de la versión."
+                        else "Inventario, crafteo y mapas disponibles en Java 1.21.4 con Fabric.",
                         style = MaterialTheme.typography.bodySmall)
-                    PanelPreferenceControls(hud, onHud)
+                    PanelPreferenceControls(hud, onHud, portable)
                 }
                 HorizontalDivider()
                 Text("Botones en partida", style = MaterialTheme.typography.titleSmall)
@@ -72,7 +74,7 @@ internal fun GameControlsDialog(
 }
 
 @Composable
-internal fun PanelPreferenceControls(settings: GameHudSettings, onChange: (GameHudSettings) -> Unit) {
+internal fun PanelPreferenceControls(settings: GameHudSettings, onChange: (GameHudSettings) -> Unit, portable: Boolean = false) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         PanelSwitch("Mesa de crafteo abajo", settings.routeCrafting) { onChange(settings.copy(routeCrafting = it)) }
         PanelSwitch("Cofres, tolvas y dispensadores abajo", settings.routeChests) { onChange(settings.copy(routeChests = it)) }
@@ -88,6 +90,7 @@ internal fun PanelPreferenceControls(settings: GameHudSettings, onChange: (GameH
                     label = { Text(page.label) })
             }
         }
+        if (portable) return@Column
         Text("Fuente del mapa", style = MaterialTheme.typography.labelMedium)
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             PanelMapSource.entries.forEach { source ->
@@ -120,13 +123,13 @@ internal fun GameHudControls(settings: GameHudSettings, onChange: (GameHudSettin
             Text("Contador de FPS", Modifier.weight(1f))
             Switch(settings.showFps, { onChange(settings.copy(showFps = it)) })
         }
-        PanelSwitch("Mapa flotante con una sola pantalla (Fabric 1.21.4)", settings.showMinimap) {
+        PanelSwitch("Mapa flotante con una sola pantalla", settings.showMinimap) {
             onChange(settings.copy(showMinimap = it))
         }
         PanelSwitch("Criaturas en el mapa (solo mundos propios)", settings.showEntities) {
             onChange(settings.copy(showEntities = it))
         }
-        PanelSwitch("Coordenadas (Fabric 1.21.4)", settings.showCoordinates) { onChange(settings.copy(showCoordinates = it)) }
+        PanelSwitch("Coordenadas del jugador", settings.showCoordinates) { onChange(settings.copy(showCoordinates = it)) }
         Text("Logros (Fabric 1.21.4)", style = MaterialTheme.typography.labelMedium)
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             com.biomeria.launcher.engine.java.AchievementStyle.entries.forEach { style ->

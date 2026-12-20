@@ -13,6 +13,19 @@ class TerrainMapTest {
     private val scope = "74ed699fd7e7c3b9720f8aaadbe5ebb6"
 
     @Test
+    fun headingMatchesMinecraftYawAcrossTurnsAndSectorBoundaries() {
+        val labels = listOf("S", "SO", "O", "NO", "N", "NE", "E", "SE")
+        labels.forEachIndexed { i, label ->
+            for (turn in -2..2) assertEquals(label, mapHeading(i * 45f + turn * 360f))
+        }
+        assertEquals("S", mapHeading(22.49f))
+        assertEquals("SO", mapHeading(22.5f))
+        assertEquals("S", mapHeading(-22.5f))
+        assertEquals("SE", mapHeading(-22.51f))
+        assertEquals("—", mapHeading(Float.NaN))
+    }
+
+    @Test
     fun readsOnlyFreshPositionWithSafeWorldScopeAndFiniteCoordinates() {
         val file = temporary.newFile("terrain-state")
         fun write(world: String, x: Double = -12.5, yaw: Float = 175f) {
