@@ -11,6 +11,10 @@
 - Conserva el launcher, los biomas, las cuentas y los perfiles privados de Biomeria. `onStorage(null)` impide que ShulkDS seleccione su carpeta compartida. No se migra ningún mundo automáticamente.
 - Se mantienen los canales de actualización del launcher deshabilitados para esta muestra y el instalador nativo deshabilitado. No se cargan bibliotecas de mods nativos externas hasta revisar su ABI; los otros motores conservan sus rutas existentes.
 
+## Primera prueba
+
+Instala la APK de depuración en Android ARM64 (Android 8 o superior). Elige **Probar ShulkDS** en el último paso de la bienvenida, o entra en **Mis mundos** y elige la tarjeta **Nether · ShulkDS**. Pulsa **Jugar** y completa la preparación que solicite el motor. Usa un mundo nuevo. Guarda, cierra y comprueba que puedes volver a entrar antes de probar la segunda pantalla. Si el motor falla, abre **Diagnóstico** desde la tarjeta. La muestra omite la descarga automática del mundo Java de ejemplo.
+
 ## Mejoras del panel Java en esta rama
 
 - El libro muestra primero las recetas que se pueden fabricar. Si la disponibilidad cambia, la receta seleccionada conserva su casilla mientras siga visible. Al cambiar de categoría o filtro, se limpia la selección.

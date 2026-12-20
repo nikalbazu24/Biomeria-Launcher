@@ -1,5 +1,6 @@
 package com.biomeria.launcher.data
 
+import com.biomeria.launcher.engine.rust.bundledRustEngine
 import java.util.UUID
 
 enum class EngineType(
@@ -7,7 +8,7 @@ enum class EngineType(
     val defaultLoader: String
 ) {
     JAVA("Java", "Vanilla"),
-    RUST("Rust", "Starling Native"),
+    RUST("Rust", "${bundledRustEngine.title} Native"),
     BEDROCK("Bedrock", "Minecraft Android")
 }
 

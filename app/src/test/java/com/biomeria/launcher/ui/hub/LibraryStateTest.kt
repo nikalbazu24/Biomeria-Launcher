@@ -14,6 +14,7 @@ class LibraryStateTest {
         assertEquals(setOf(EngineType.BEDROCK, EngineType.RUST), unavailableEngines(RustEngine.STARLING))
         assertEquals(setOf(EngineType.BEDROCK), unavailableEngines(RustEngine.SHULKDS))
         assertEquals(unavailableEngines(bundledRustEngine), ComingSoonEngines)
+        assertEquals("${bundledRustEngine.title} Native", EngineType.RUST.defaultLoader)
         assertEquals(com.biomeria.launcher.BuildConfig.APPLICATION_ID == "com.biomeria.launcher.shulkds",
             EngineType.RUST !in ComingSoonEngines)
     }
