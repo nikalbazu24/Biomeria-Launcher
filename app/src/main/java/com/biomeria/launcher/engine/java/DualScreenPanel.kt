@@ -179,8 +179,9 @@ private fun DualScreenPanel(
     onHud: (GameHudSettings) -> Unit,
     onHotbar: (Int) -> Unit
 ) {
-    // The inventory is home; crafting, map and options open on top of it with a way back.
-    var page by remember { mutableStateOf(PanelPage.INVENTORY) }
+    var page by remember(bridge) { mutableStateOf(hud.panelHome.takeIf { it.canStart } ?: PanelPage.INVENTORY) }
+    val mapSource = if (bridge?.portable == true) PanelMapSource.BIOMERIA else hud.panelMap
+    var unavailable by remember(bridge) { mutableStateOf(bridge == null) }
     var returnPage by remember { mutableStateOf<PanelPage?>(null) }
     var previousMenuPage by remember { mutableStateOf<PanelPage?>(null) }
     var inventory by remember(bridge) { mutableStateOf<PanelInventory?>(null) }
@@ -202,7 +203,10 @@ private fun DualScreenPanel(
         if (bridge == null) return@LaunchedEffect
         val history = PanelSnapshotHistory()
         while (true) {
-            val snapshot = withContext(Dispatchers.IO) { bridge.readSnapshot() }
+            val (snapshot, disconnected) = withContext(Dispatchers.IO) {
+                bridge.readSnapshot() to java.io.File(bridge.directory, "panel-unavailable").isFile
+            }
+            unavailable = disconnected
             inventory = history.update(snapshot, SystemClock.elapsedRealtime())
             delay(120L)
         }
@@ -234,16 +238,16 @@ private fun DualScreenPanel(
     LaunchedEffect(bridge, routed) { bridge?.routeMenu(routed) }
 
     val revision = live?.mapRevision ?: -1
-    LaunchedEffect(bridge, page, hud.panelMap, revision) {
+    LaunchedEffect(bridge, page, mapSource, revision) {
         pixels = null
-        if (bridge != null && page == PanelPage.MAP && hud.panelMap == PanelMapSource.MINECRAFT && revision >= 0) {
+        if (bridge != null && page == PanelPage.MAP && mapSource == PanelMapSource.MINECRAFT && revision >= 0) {
             pixels = withContext(Dispatchers.IO) { bridge.readMap(revision) }
         }
     }
 
     val interactive = live?.interactive == true && if (menuPage != null) routed != null else allowGameInput
     val controllerActive = activity.lowerGamepadFocused
-    val showingMap = bridge != null && page == PanelPage.MAP && hud.panelMap == PanelMapSource.BIOMERIA
+    val showingMap = bridge != null && page == PanelPage.MAP && mapSource == PanelMapSource.BIOMERIA
     var mapPadInput by remember { mutableStateOf<TerrainPadInput?>(null) }
     val searchable = live != null && interactive &&
         (page == PanelPage.INVENTORY && live.layout == PanelLayout.PERSONAL || page == PanelPage.STORAGE && live.layout.chestRows > 0)
@@ -253,7 +257,7 @@ private fun DualScreenPanel(
     val craftingByRecipes = page == PanelPage.CRAFT && craftPadInput != null
     val unfilteredRows = remember(bridge, live?.layout, page, customizing, craftingByRecipes) {
         when {
-            customizing || craftingByRecipes || (bridge != null && live == null) -> emptyList()
+            customizing || craftingByRecipes || (!unavailable && live == null) -> emptyList()
             else -> panelPadRows(live?.layout, page)
         }
     }
@@ -289,7 +293,9 @@ private fun DualScreenPanel(
         }
     }
     fun sendCommand(command: PanelCommand, slot: Int) {
-        if (live != null && interactive) bridge?.send(live, command, slot)
+        if (live == null || !interactive) return
+        if (command == PanelCommand.SELECT_HOTBAR && bridge?.portable == true) onHotbar(slot)
+        else bridge?.send(live, command, slot)
     }
 
     val actionPage = page
@@ -319,14 +325,14 @@ private fun DualScreenPanel(
             action == PanelPadAction.BACK -> goBack(fromPad = true)
             page != actionPage -> Unit
             action == PanelPadAction.NEXT_TAB || action == PanelPadAction.PREVIOUS_TAB -> {
-                if (menuPage == null && bridge != null) {
+                if (menuPage == null) {
                     val index = tabs.indexOf(page)
                     val offset = if (action == PanelPadAction.NEXT_TAB) 1 else -1
                     openPage(if (index == -1) PanelPage.INVENTORY else tabs[(index + offset + tabs.size) % tabs.size])
                 }
             }
             action == PanelPadAction.MARK && page == PanelPage.INVENTORY && live?.layout == PanelLayout.PERSONAL &&
-                bridge != null -> customizing = true
+                bridge?.portable == false -> customizing = true
             action == PanelPadAction.SEARCH && searchable -> editingSearch = true
             page == PanelPage.OPTIONS && optionGroup == null -> when {
                 action.directional -> optionFocus = moveHubFocus(optionFocus, action)
@@ -349,7 +355,7 @@ private fun DualScreenPanel(
                     if (live == null && allowGameInput && command == PanelCommand.SELECT_HOTBAR) {
                         onHotbar(target.number)
                     } else if (live != null && interactive) {
-                        bridge?.send(live, command, target.number)
+                        sendCommand(command, target.number)
                     }
                 }
             }
@@ -359,8 +365,10 @@ private fun DualScreenPanel(
     val panelPan by rememberUpdatedState<(Float, Float) -> Unit>({ x, y ->
         if (showingMap && page == actionPage) mapPadInput?.pan?.invoke(x, y)
     })
-    DisposableEffect(activity) {
-        activity.openLowerInventory = { openPage(PanelPage.INVENTORY) }
+    // Keep the game's own inventory key usable during loading or if the adapter is absent.
+    DisposableEffect(activity, live?.interactive, menuPage) {
+        activity.openLowerInventory = if (live?.interactive == true && menuPage == null)
+            ({ openPage(PanelPage.INVENTORY) }) else null
         onDispose { activity.openLowerInventory = null }
     }
     DisposableEffect(activity) {
@@ -458,8 +466,8 @@ private fun DualScreenPanel(
                     shaderCard = { modifier -> ShaderCard(shaders, { shaderPicker = true }, modifier, pictureHeight = 40.dp) },
                     onFullOptions = { activity.openFullOptions() },
                     modifier = fill)
-                bridge == null -> Column(fill, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("El inventario, el crafteo y el mapa necesitan Minecraft Java 1.21.4 con Fabric.",
+                bridge == null || unavailable -> Column(fill, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("No se pudo conectar el panel a este juego. El inventario original y los atajos siguen disponibles.",
                         color = Biomeria.colors.textPrimary, style = PanelText.body)
                     Text("Barra rápida", color = Biomeria.colors.textMuted, fontWeight = FontWeight.ExtraBold)
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -469,7 +477,8 @@ private fun DualScreenPanel(
                 }
                 live == null -> Text("Entra a un mundo para conectar el panel.", color = Biomeria.colors.textPrimary,
                     style = PanelText.body)
-                showingMap -> TerrainMapPane(bridge, fill, controllerActive = controllerActive, onPadInput = { mapPadInput = it })
+                showingMap -> MapDashboard(activity, bridge, live, controllerActive, interactive && menuPage == null,
+                    onHotbar, { mapPadInput = it }, fill)
                 page == PanelPage.MAP -> Column(fill, verticalArrangement = Arrangement.spacedBy(10.dp),
                     horizontalAlignment = Alignment.CenterHorizontally) {
                     val image = remember(pixels) {
@@ -496,7 +505,7 @@ private fun DualScreenPanel(
                     onTap = tapSlot,
                     onCommand = { command, slot -> sendCommand(command, slot) },
                     onOpenCraft = { openPage(PanelPage.CRAFT) },
-                    onCustomize = { customizing = true },
+                    onCustomize = { if (!bridge.portable) customizing = true },
                     onSearch = { editingSearch = !editingSearch },
                     onClearSearch = { slotQuery = ""; editingSearch = false },
                     keyboard = { modifier ->
@@ -578,6 +587,62 @@ private fun moveHubFocus(focus: Int, action: PanelPadAction): Int {
         PanelPadAction.UP -> if (row == 0) focus else at(row - 1, if (row == 1) (column * 2 + 1) / 3 else column)
         PanelPadAction.DOWN -> if (row == 2) focus else at(row + 1, if (row == 0) column * 2 else column)
         else -> focus
+    }
+}
+
+/** The dashboard uses the current snapshot only. No stale player data when the world changes. */
+@Composable
+private fun MapDashboard(
+    activity: JavaGameActivity, bridge: DualScreenBridge, live: PanelInventory,
+    controllerActive: Boolean, canSelect: Boolean, onHotbar: (Int) -> Unit,
+    onPad: (TerrainPadInput?) -> Unit, modifier: Modifier
+) {
+    val prefs = remember(activity) { activity.getSharedPreferences("biomeria_java", 0) }
+    var bar by remember { mutableIntStateOf(prefs.getInt("map-hotbar", 0).coerceIn(0, 2)) }
+    val read = live.readings
+    val accent = when (read?.dimension) {
+        "minecraft:the_nether" -> Color(0xFFFF9869)
+        "minecraft:the_end" -> Kit.lilac
+        else -> Kit.grass
+    }
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(Modifier.fillMaxWidth().background(Kit.ink, RoundedCornerShape(6.dp)).padding(horizontal = 8.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                PixelGlyph(Glyph.MAP, accent, Modifier.size(20.dp))
+                if (read != null) {
+                    if (read.dimension.isNotBlank()) Text(worldLabel(read.dimension), color = accent, fontFamily = PixelFont,
+                        fontWeight = FontWeight.Bold, style = PanelText.body, maxLines = 1)
+                    read.ticks?.let { Text(worldClock(it), color = if (it in 0..11999) Kit.gold else Kit.sky,
+                        fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, style = PanelText.body) }
+                    if (read.biome.isNotBlank()) Text(worldLabel(read.biome), color = Color.White, style = PanelText.body, maxLines = 1)
+                    read.yaw?.let { Text(mapHeading(it), color = Kit.sky, fontWeight = FontWeight.Bold, style = PanelText.body) }
+                }
+                Text("X ${live.x}  Y ${live.y}  Z ${live.z}", color = Kit.muted, style = PanelText.detail, maxLines = 1)
+            }
+            Text(when (bar) { 0 -> "Barra ↓"; 1 -> "Barra ↑"; else -> "Sin barra" },
+                Modifier.clickable(role = Role.Button, onClickLabel = "Cambiar posición de la barra rápida") {
+                    bar = (bar + 1) % 3
+                    prefs.edit().putInt("map-hotbar", bar).apply()
+                }.padding(horizontal = 6.dp, vertical = 8.dp),
+                color = Kit.gold, fontWeight = FontWeight.Bold, style = PanelText.detail)
+        }
+        if (bar == 1) MapHotbar(live, canSelect, onHotbar)
+        TerrainMapPane(bridge, Modifier.weight(1f).fillMaxWidth(), controllerActive = controllerActive, onPadInput = onPad)
+        if (bar == 0) MapHotbar(live, canSelect, onHotbar)
+    }
+}
+
+@Composable
+private fun MapHotbar(live: PanelInventory, enabled: Boolean, onHotbar: (Int) -> Unit) {
+    BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        val cell = ((maxWidth - 24.dp) / 9).coerceIn(22.dp, 46.dp)
+        val first = live.layout.hotbarStart
+        Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+            for (i in 0..8) McSlot(first + i, live, cell, enabled, { onHotbar(it - first) },
+                inHand = live.selectedSlot == i, placeholder = "Casilla ${i + 1}")
+        }
     }
 }
 

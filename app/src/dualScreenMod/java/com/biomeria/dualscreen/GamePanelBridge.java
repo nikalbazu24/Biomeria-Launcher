@@ -1,5 +1,7 @@
 package com.biomeria.dualscreen;
 
+import static com.biomeria.dualscreen.PanelNames.member;
+import static com.biomeria.dualscreen.PanelNames.portable;
 import java.io.ByteArrayOutputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
@@ -59,9 +61,11 @@ public final class GamePanelBridge {
     public static void tick(Object client) {
         if (SESSION.isEmpty()) return;
         checkQuit(client);
-        PlayerSkin.tick(client, Path.of(SESSION));
-        HotbarTouch.tick(client, Path.of(SESSION));
-        MenuBridge.tick(client, Path.of(SESSION));
+        if (!portable) {
+            PlayerSkin.tick(client, Path.of(SESSION));
+            HotbarTouch.tick(client, Path.of(SESSION));
+            MenuBridge.tick(client, Path.of(SESSION));
+        }
         if (disabled || ++ticks % 2 != 0) return;
         Path root = Path.of(SESSION);
         Path lanRequest = root.resolve("lan-open");
@@ -85,7 +89,7 @@ public final class GamePanelBridge {
                 ClassLoader loader = client.getClass().getClassLoader();
                 game = new Access(loader);
                 try {
-                    recipeBook = new RecipeBookPanel(loader);
+                    if (PanelNames.intermediary) recipeBook = new RecipeBookPanel(loader);
                 } catch (ReflectiveOperationException | LinkageError error) {
                     disableRecipeBook(error);
                 }
@@ -136,6 +140,7 @@ public final class GamePanelBridge {
             Object interactions = game.interactions.get(client);
             boolean canUse = world != null && handler != null && interactions != null
                     && (layout != Layout.PERSONAL || (screen == null && active == personal))
+                    && (!portable || ((List<?>) game.slots.get(handler)).size() == layout.slots)
                     && !(boolean) game.spectator.invoke(player);
             boolean route = canUse && layout != Layout.PERSONAL
                     && hasGenerationMarker(root.resolve("routed-menu"));
@@ -161,8 +166,9 @@ public final class GamePanelBridge {
                 publishSnapshot(root, player, world, handler, canUse, layout, screen);
             }
             if (trackPosition && snapshotTick) updateTerrain(root, client, world, player, mapVisible);
-        } catch (ReflectiveOperationException | LinkageError error) {
+        } catch (ReflectiveOperationException | LinkageError | RuntimeException error) {
             disabled = true;
+            try { Files.createFile(root.resolve("panel-unavailable")); } catch (IOException ignored) {}
             clearRoute();
             System.err.println("[BIOMERIA] El panel Fabric no pudo leer la sesión del juego: " + error.getClass().getSimpleName());
         } catch (IOException ignored) {
@@ -184,7 +190,7 @@ public final class GamePanelBridge {
         quitting = true;
         try {
             Files.deleteIfExists(request);
-            client.getClass().getMethod("method_1592").invoke(client);
+            client.getClass().getMethod(member("method_1592")).invoke(client);
             System.out.println("[BIOMERIA] Guardando el mundo y cerrando Minecraft.");
         } catch (IOException | ReflectiveOperationException | LinkageError error) {
             quitting = false;
@@ -216,7 +222,7 @@ public final class GamePanelBridge {
         Path target = root.resolve("terrain-entities");
         boolean wanted = mapVisible && !radarFailed && Files.isRegularFile(root.resolve("entities-enabled"));
         try {
-            if (!wanted || game.integratedServer.invoke(client) == null) {
+            if (portable || !wanted || game.integratedServer.invoke(client) == null) {
                 Files.deleteIfExists(target);
                 return;
             }
@@ -324,7 +330,7 @@ public final class GamePanelBridge {
                     // Drops one item from the slot, as pressing Q over it does.
                     case "throw" -> click(player, handler, interactions, slot, 0, game.throwStack, layout.slots);
                     case "hotbar" -> {
-                        if (layout == Layout.PERSONAL && slot >= 0 && slot <= 8) game.selectSlot.invoke(game.inventory.invoke(player), slot);
+                        if (layout == Layout.PERSONAL && game.selectSlot != null && slot >= 0 && slot <= 8) game.selectSlot.invoke(game.inventory.invoke(player), slot);
                     }
                     case "close" -> {
                         if (layout != Layout.PERSONAL && slot == 0) {
@@ -375,9 +381,10 @@ public final class GamePanelBridge {
                 data.writeBoolean(canUse);
                 data.writeByte(layout.ordinal());
                 data.writeInt(game.selectedSlot.getInt(game.inventory.invoke(player)));
-                data.writeDouble((double) game.x.invoke(player));
-                data.writeDouble((double) game.y.invoke(player));
-                data.writeDouble((double) game.z.invoke(player));
+                double x = (double) game.x.invoke(player), y = (double) game.y.invoke(player), z = (double) game.z.invoke(player);
+                data.writeDouble(x);
+                data.writeDouble(y);
+                data.writeDouble(z);
                 List<String> ids = new java.util.ArrayList<>(layout.slots + 1);
                 ids.add(writeStack(data, game.cursorStack.invoke(handler)));
                 List<?> slots = (List<?>) game.slots.get(handler);
@@ -395,6 +402,7 @@ public final class GamePanelBridge {
                 // game's own icons. Older readers stop before this block and keep working.
                 data.writeShort(ids.size());
                 for (String id : ids) data.writeUTF(id);
+                game.hud.write(data, player, world, x, y, z);
             }
         }
         byte[] snapshot = bytes.toByteArray();
@@ -431,6 +439,7 @@ public final class GamePanelBridge {
     }
 
     private static int publishHeldMap(Path root, Object player, Object world) throws IOException, ReflectiveOperationException {
+        if (portable) return -1;
         Object state = mapForStack(game.mainHand.invoke(player), world);
         if (state == null) state = mapForStack(game.offHand.invoke(player), world);
         if (state == null) return -1;
@@ -463,8 +472,9 @@ public final class GamePanelBridge {
         Files.move(part, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
     }
 
-    /** Intermediary names for Fabric 1.21.4. The APK build does not bundle Mojang classes. */
+    /** Resolve the current namespace without linking the APK against any game classes. */
     private static final class Access {
+        final WorldHud hud;
         final Field player, world, currentScreen, interactions, playerHandler, currentHandler, slots, syncId, selectedSlot, mapColors;
         final Method slotStack, cursorStack, empty, name, text, count, inventory, selectSlot, clickSlot, spectator;
         final Method x, y, z, mainHand, offHand, component, mapState, mapColor, integratedServer;
@@ -486,51 +496,64 @@ public final class GamePanelBridge {
             Class<?> handler = type(loader, 1703);
             Class<?> action = type(loader, 1713);
             Class<?> entity = type(loader, 1297);
-            Class<?> living = type(loader, 1309);
+            hud = new WorldHud(loader);
             player = field(client, "field_1724");
             world = field(client, "field_1687");
             currentScreen = field(client, "field_1755");
-            integratedServer = client.getMethod("method_1576");
-            craftingScreen = type(loader, 479);
+            integratedServer = client.getMethod(member("method_1576"));
+            craftingScreen = type(loader, portable ? 465 : 479);
             craftingHandler = type(loader, 1714);
-            chestScreen = type(loader, 476);
+            chestScreen = type(loader, portable ? 465 : 476);
             chestHandler = type(loader, 1707);
-            furnaceScreen = type(loader, 3873);
-            furnaceHandler = type(loader, 3858);
-            chestRows = chestHandler.getMethod("method_17388");
+            furnaceScreen = type(loader, portable ? 465 : 3873);
+            furnaceHandler = type(loader, portable ? 1720 : 3858);
+            chestRows = chestHandler.getMethod(member("method_17388"));
             Class<?> furnace = type(loader, 1720);
-            cookProgress = furnace.getMethod("method_17363");
-            fuelProgress = furnace.getMethod("method_17364");
-            furnaceBurning = furnace.getMethod("method_17365");
-            screenHandler = type(loader, 465).getMethod("method_17577");
-            closeScreen = type(loader, 437).getMethod("method_25419");
-            title = type(loader, 437).getMethod("method_25440");
+            Method cook = null, fuel = null, burning = null;
+            try {
+                cook = furnace.getMethod(member("method_17363"));
+                fuel = furnace.getMethod(member("method_17364"));
+                burning = furnace.getMethod(member("method_17365"));
+                if (cook.getReturnType() != float.class || fuel.getReturnType() != float.class) cook = null;
+            } catch (NoSuchMethodException unsupported) { cook = null; }
+            cookProgress = cook;
+            fuelProgress = fuel;
+            furnaceBurning = burning;
+            screenHandler = type(loader, 465).getMethod(member("method_17577"));
+            closeScreen = type(loader, 437).getMethod(member("method_25419"));
+            title = type(loader, 437).getMethod(member("method_25440"));
             interactions = field(client, "field_1761");
             playerHandler = field(playerEntity, "field_7498");
             currentHandler = field(playerEntity, "field_7512");
             slots = field(handler, "field_7761");
             syncId = field(handler, "field_7763");
             selectedSlot = field(playerInventory, "field_7545");
-            mapColors = field(type(loader, 22), "field_122");
-            slotStack = type(loader, 1735).getMethod("method_7677");
-            cursorStack = handler.getMethod("method_34255");
-            empty = stack.getMethod("method_7960");
-            name = stack.getMethod("method_7964");
+            mapColors = portable ? null : field(type(loader, 22), "field_122");
+            slotStack = type(loader, 1735).getMethod(member("method_7677"));
+            cursorStack = handler.getMethod(member("method_34255"));
+            empty = stack.getMethod(member("method_7960"));
+            name = stack.getMethod(member("method_7964"));
             text = type(loader, 2561).getMethod("getString");
-            count = stack.getMethod("method_7947");
-            inventory = playerEntity.getMethod("method_31548");
-            selectSlot = playerInventory.getMethod("method_61496", int.class);
-            clickSlot = type(loader, 636).getMethod("method_2906", int.class, int.class, int.class, action, playerEntity);
-            spectator = playerEntity.getMethod("method_7325");
-            x = entity.getMethod("method_23317");
-            y = entity.getMethod("method_23318");
-            z = entity.getMethod("method_23321");
-            mainHand = living.getMethod("method_6047");
-            offHand = living.getMethod("method_6079");
-            component = type(loader, 9322).getMethod("method_57824", type(loader, 9331));
-            mapId = field(type(loader, 9334), "field_49646").get(null);
-            mapState = type(loader, 1806).getMethod("method_7997", type(loader, 9209), type(loader, 1937));
-            mapColor = type(loader, 3620).getMethod("method_38480", int.class);
+            count = stack.getMethod(member("method_7947"));
+            inventory = playerEntity.getMethod(member("method_31548"));
+            selectSlot = portable ? null : playerInventory.getMethod(member("method_61496"), int.class);
+            clickSlot = type(loader, 636).getMethod(member("method_2906"), int.class, int.class, int.class, action, playerEntity);
+            spectator = playerEntity.getMethod(member("method_7325"));
+            x = entity.getMethod(member("method_23317"));
+            y = entity.getMethod(member("method_23318"));
+            z = entity.getMethod(member("method_23321"));
+            if (portable) {
+                mainHand = offHand = component = mapState = mapColor = null;
+                mapId = null;
+            } else {
+                Class<?> living = type(loader, 1309);
+                mainHand = living.getMethod(member("method_6047"));
+                offHand = living.getMethod(member("method_6079"));
+                component = type(loader, 9322).getMethod(member("method_57824"), type(loader, 9331));
+                mapId = field(type(loader, 9334), "field_49646").get(null);
+                mapState = type(loader, 1806).getMethod(member("method_7997"), type(loader, 9209), type(loader, 1937));
+                mapColor = type(loader, 3620).getMethod(member("method_38480"), int.class);
+            }
             pickup = field(action, "field_7790").get(null);
             quickMove = field(action, "field_7794").get(null);
             throwStack = field(action, "field_7795").get(null);
@@ -538,9 +561,13 @@ public final class GamePanelBridge {
             Method id = null;
             Object registry = null;
             try {
-                item = stack.getMethod("method_7909");
-                registry = field(type(loader, 7923), "field_41178").get(null);
-                id = type(loader, 2378).getMethod("method_10221", Object.class);
+                item = stack.getMethod(member("method_7909"));
+                try {
+                    registry = field(type(loader, 7923), "field_41178").get(null);
+                } catch (ClassNotFoundException | NoSuchFieldException older) {
+                    registry = field(type(loader, 2378), "field_11142").get(null);
+                }
+                id = type(loader, 2378).getMethod(member("method_10221"), Object.class);
             } catch (ReflectiveOperationException | LinkageError error) {
                 item = null;
                 System.err.println("[BIOMERIA] Íconos de objetos no disponibles: " + error);
@@ -548,18 +575,30 @@ public final class GamePanelBridge {
             itemOf = item;
             registryId = id;
             itemRegistry = registry;
-            shulkerScreen = optional(loader, 495);
+            shulkerScreen = portable ? craftingScreen : optional(loader, 495);
             shulkerHandler = optional(loader, 1733);
-            hopperScreen = optional(loader, 488);
+            hopperScreen = portable ? craftingScreen : optional(loader, 488);
             hopperHandler = optional(loader, 1722);
-            dispenserScreen = optional(loader, 480);
+            dispenserScreen = portable ? craftingScreen : optional(loader, 480);
             dispenserHandler = optional(loader, 1716);
-            anyFurnaceScreen = optional(loader, 489);
+            anyFurnaceScreen = portable ? craftingScreen : optional(loader, 489);
             anyFurnaceHandler = furnace;
         }
 
         Layout layout(Object screen, Object handler) throws ReflectiveOperationException {
             if (screen == null || handler == null) return Layout.PERSONAL;
+            if (portable) {
+                if (!craftingScreen.isInstance(screen) || screenHandler.invoke(screen) != handler) return Layout.PERSONAL;
+                int size = ((List<?>) slots.get(handler)).size();
+                Class<?> actual = handler.getClass();
+                if (actual == craftingHandler && size == 46) return Layout.CRAFTING_TABLE;
+                if ((actual == chestHandler || actual == shulkerHandler) && size == 63) return Layout.CHEST;
+                if (actual == chestHandler && size == 90) return Layout.DOUBLE_CHEST;
+                if (actual == hopperHandler && size == 41) return Layout.HOPPER;
+                if (actual == dispenserHandler && size == 45) return Layout.DISPENSER;
+                if (cookProgress != null && furnaceHandler.isInstance(handler) && size == 39) return Layout.FURNACE;
+                return Layout.PERSONAL;
+            }
             Class<?> screenType = screen.getClass();
             Class<?> handlerType = handler.getClass();
             if (screenType == craftingScreen && handlerType == craftingHandler && screenHandler.invoke(screen) == handler) {
@@ -601,11 +640,11 @@ public final class GamePanelBridge {
         }
 
         private static Class<?> type(ClassLoader loader, int id) throws ClassNotFoundException {
-            return Class.forName("net.minecraft.class_" + id, false, loader);
+            return Class.forName(PanelNames.type(Integer.toString(id)), false, loader);
         }
 
         private static Field field(Class<?> owner, String name) throws NoSuchFieldException {
-            Field field = owner.getDeclaredField(name);
+            Field field = owner.getDeclaredField(member(name));
             field.setAccessible(true);
             return field;
         }

@@ -271,10 +271,10 @@ private fun CharacterCorner(
                     }
                 }
                 Box(Modifier.weight(1f).fillMaxHeight().panelCard()
-                    .clickable(onClickLabel = "Cambiar el aspecto de tu personaje", onClick = onCustomize),
+                    .clickable(enabled = !bridge.portable, onClickLabel = "Cambiar el aspecto de tu personaje", onClick = onCustomize),
                     contentAlignment = Alignment.Center) {
                     CharacterFigure(look, bridge, back = false, height = figureHeight)
-                    Text("Aspecto", Modifier.align(Alignment.BottomCenter).padding(4.dp), color = panel.muted,
+                    Text(if (bridge.portable) "Equipo" else "Aspecto", Modifier.align(Alignment.BottomCenter).padding(4.dp), color = panel.muted,
                         fontWeight = FontWeight.ExtraBold, style = PanelText.detail)
                 }
             }

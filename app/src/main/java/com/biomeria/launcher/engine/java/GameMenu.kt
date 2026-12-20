@@ -185,7 +185,7 @@ internal fun BiomeriaGameMenu(
                 Text(if (tab == GameMenuTab.GAME) "Atajos" else tab.label, style = PanelText.title)
             }
             when (tab) {
-                GameMenuTab.GAME -> GameTab(hud, onHud, canOpenInventory, hasPanel, ready, actions)
+                GameMenuTab.GAME -> GameTab(hud, onHud, canOpenInventory, hasPanel, bridge != null, ready, actions)
                 GameMenuTab.CHARACTER -> {
                     val activity = androidx.compose.ui.platform.LocalContext.current as? JavaGameActivity
                     CharacterEditor(bridge, onUpload = { activity?.pickSkinImage() }, onDone = { onTab(GameMenuTab.GAME) },
@@ -228,13 +228,14 @@ private fun GameTab(
     onHud: (GameHudSettings) -> Unit,
     canOpenInventory: Boolean,
     hasPanel: Boolean,
+    hasDashboard: Boolean,
     ready: Boolean,
     actions: GameMenuActions
 ) {
     Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             ShortcutTile("Mapa", if (hud.showMinimap) "Ocultar el minimapa" else "Mostrar el minimapa", "R3",
-                Color(0xFF7BC74D), Modifier.weight(1f), enabled = hasPanel) { onHud(hud.copy(showMinimap = !hud.showMinimap)) }
+                Color(0xFF7BC74D), Modifier.weight(1f), enabled = hasDashboard) { onHud(hud.copy(showMinimap = !hud.showMinimap)) }
             ShortcutTile("Inventario", "Abre tu inventario", "Y", Color(0xFFE0B48C), Modifier.weight(1f),
                 enabled = ready && canOpenInventory, onClick = actions.inventory)
             ShortcutTile("Captura", "Guarda una foto del juego", "F2", Color(0xFF4FB3D9), Modifier.weight(1f),
@@ -246,7 +247,7 @@ private fun GameTab(
             ShortcutTile("Pausa de Minecraft", "Guardar y salir, opciones del juego", "Esc", Color(0xFFA9B6BD),
                 Modifier.weight(1f), enabled = ready, onClick = actions.minecraftPause)
             ShortcutTile("Doble pantalla", if (hud.dualScreen) "Activada: toca para apagar" else "Inventario y mapa abajo", "—",
-                Color(0xFFF07D4A), Modifier.weight(1f), enabled = hasPanel) { onHud(hud.copy(dualScreen = !hud.dualScreen)) }
+                Color(0xFFF07D4A), Modifier.weight(1f), enabled = hasDashboard) { onHud(hud.copy(dualScreen = !hud.dualScreen)) }
         }
         actions.editTouch?.let { edit ->
             ShortcutTile("Editar controles táctiles", "Mueve las teclas y cambia su tamaño", "—", Color(0xFF7BC74D),
@@ -268,7 +269,7 @@ private fun GameTab(
                 Text("Por internet", fontWeight = FontWeight.ExtraBold, style = PanelText.body)
             }
         }
-        if (!hasPanel) Text("El mapa, la doble pantalla y jugar juntos necesitan Minecraft 1.21.4 con Fabric.",
+        if (!hasPanel) Text("Las salas LAN de Biomeria y el editor de personaje requieren Fabric 1.21.4.",
             color = Biomeria.colors.textMuted, style = PanelText.detail)
     }
 }

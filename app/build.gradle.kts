@@ -255,13 +255,22 @@ val dualScreenClasses = tasks.register<JavaCompile>("compileDualScreenMod") {
 }
 val dualScreenMod = tasks.register<Jar>("dualScreenMod") {
     from(dualScreenClasses.flatMap { it.destinationDirectory })
-    from("src/dualScreenMod/resources")
+    from("src/dualScreenMod/resources") { exclude("panel/**") }
     archiveFileName.set("biomeria-dual-screen.jar")
+    destinationDirectory.set(dualScreenAssets.map { it.dir("dualscreen") })
+}
+// The version-independent companion only reads the live client through its executor.
+// It must never appear as a second Fabric mod or register the 1.21.4 mixins.
+val portablePanel = tasks.register<Jar>("portablePanel") {
+    from(dualScreenClasses.flatMap { it.destinationDirectory }) { exclude("**/mixin/**") }
+    from("src/dualScreenMod/resources") { include("panel/**") }
+    manifest.attributes["Premain-Class"] = "com.biomeria.dualscreen.PanelAgent"
+    archiveFileName.set("biomeria-panel.jar")
     destinationDirectory.set(dualScreenAssets.map { it.dir("dualscreen") })
 }
 tasks.named("preBuild") {
     dependsOn(unpackJnaAndroid, unpackLwjglAndroid, unpackMobileGlues, unpackStarlingArm64, prepareLwjglJars,
-        neoForgeBootstrapJar, prepareElyAgent, dualScreenMod)
+        neoForgeBootstrapJar, prepareElyAgent, dualScreenMod, portablePanel)
     if (shulkdsExperimental) dependsOn(prepareShulkBridge)
 }
 

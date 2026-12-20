@@ -1,5 +1,6 @@
 package com.biomeria.dualscreen;
 
+import static com.biomeria.dualscreen.PanelNames.member;
 import java.io.ByteArrayOutputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
@@ -27,7 +28,7 @@ final class TerrainMap {
 
     private record Offset(int x, int z) {}
 
-    private final Method chunkManager, chunk, surface, state, mapColor, position;
+    private final Method chunk, surface, state, mapColor, position;
     private final Method worldKey, keyValue, localServer, savePath, serverInfo, yaw;
     private final Field color, address;
     private final Object full, worldSurface, oceanFloor, mutablePosition, clear, water, rootPath;
@@ -50,27 +51,26 @@ final class TerrainMap {
         Class<?> map = type(loader, "3620");
         Class<?> client = type(loader, "310");
         Class<?> save = type(loader, "5218");
-        chunkManager = world.getMethod("method_2935");
-        chunk = type(loader, "631").getMethod("method_2857", int.class, int.class, chunkStatus, boolean.class);
-        full = chunkStatus.getField("field_12803").get(null);
-        worldSurface = heightmapType.getField("field_13202").get(null);
-        oceanFloor = heightmapType.getField("field_13200").get(null);
-        surface = type(loader, "2791").getMethod("method_12005", heightmapType, int.class, int.class);
-        state = type(loader, "2818").getMethod("method_8320", pos);
+        chunk = type(loader, "4538").getMethod(member("method_8402"), int.class, int.class, chunkStatus, boolean.class);
+        full = chunkStatus.getField(member("field_12803")).get(null);
+        worldSurface = heightmapType.getField(member("field_13202")).get(null);
+        oceanFloor = heightmapType.getField(member("field_13200")).get(null);
+        surface = type(loader, "2791").getMethod(member("method_12005"), heightmapType, int.class, int.class);
+        state = type(loader, "1922").getMethod(member("method_8320"), pos);
         mutablePosition = mutable.getConstructor().newInstance();
-        position = mutable.getMethod("method_10103", int.class, int.class, int.class);
-        mapColor = type(loader, "2680").getMethod("method_26205", type(loader, "1922"), pos);
-        clear = map.getField("field_16008").get(null);
-        water = map.getField("field_16019").get(null);
-        color = map.getField("field_16011");
-        worldKey = world.getMethod("method_27983");
-        keyValue = type(loader, "5321").getMethod("method_29177");
-        localServer = client.getMethod("method_1576");
-        serverInfo = client.getMethod("method_1558");
-        address = type(loader, "642").getField("field_3761");
-        savePath = loader.loadClass("net.minecraft.server.MinecraftServer").getMethod("method_27050", save);
-        rootPath = save.getField("field_24188").get(null);
-        yaw = type(loader, "1297").getMethod("method_36454");
+        position = mutable.getMethod(member("method_10103"), int.class, int.class, int.class);
+        mapColor = type(loader, "2680").getMethod(member("method_26205"), type(loader, "1922"), pos);
+        clear = map.getField(member("field_16008")).get(null);
+        water = map.getField(member("field_16019")).get(null);
+        color = map.getField(member("field_16011"));
+        worldKey = world.getMethod(member("method_27983"));
+        keyValue = type(loader, "5321").getMethod(member("method_29177"));
+        localServer = client.getMethod(member("method_1576"));
+        serverInfo = client.getMethod(member("method_1558"));
+        address = type(loader, "642").getField(member("field_3761"));
+        savePath = loader.loadClass("net.minecraft.server.MinecraftServer").getMethod(member("method_27050"), save);
+        rootPath = save.getField(member("field_24188")).get(null);
+        yaw = type(loader, "1297").getMethod(member("method_36454"));
     }
 
     void update(Path session, Object client, Object world, Object player, double x, double y, double z, int tick, boolean mapVisible)
@@ -110,7 +110,8 @@ final class TerrainMap {
     }
 
     private void sample(Object world, double x, double z, int tick) throws ReflectiveOperationException, IOException {
-        Object manager = chunkManager.invoke(world);
+        // WorldView#getChunk with create=false only reads chunks already in memory.
+        Object manager = world;
         int cx = Math.floorDiv((int) Math.floor(x), SIZE);
         int cz = Math.floorDiv((int) Math.floor(z), SIZE);
         int budget = 4;
@@ -203,6 +204,6 @@ final class TerrainMap {
     }
 
     private static Class<?> type(ClassLoader loader, String id) throws ClassNotFoundException {
-        return loader.loadClass("net.minecraft.class_" + id);
+        return loader.loadClass(PanelNames.type(id));
     }
 }

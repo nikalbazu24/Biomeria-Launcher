@@ -357,8 +357,9 @@ class JavaGameActivity : ComponentActivity() {
         val renderer = JavaRenderer.fromName(intent.getStringExtra("JAVA_RENDERER"))
         val hud = GameHudSettings.fromBundle(intent.getBundleExtra("GAME_HUD"))
         val panelMod = intent.getStringExtra(DUAL_SCREEN_MOD)?.let(::File)?.takeIf { it.isFile }
+        val mode = PanelMode.entries.firstOrNull { it.name == intent.getStringExtra(PANEL_MODE) } ?: PanelMode.FABRIC_MOD
         val panelBridge = panelMod?.let {
-            runCatching { DualScreenBridge.create(cacheDir, File(gameDirPath, "biomeria-map")) }.getOrNull()
+            runCatching { DualScreenBridge.create(cacheDir, File(gameDirPath, "biomeria-map"), mode) }.getOrNull()
         }
         dualScreenBridge = panelBridge
         gameDirectory = File(gameDirPath)
@@ -367,8 +368,7 @@ class JavaGameActivity : ComponentActivity() {
         // Icons for the lower screen come from the jars this game runs with; indexing is lazy.
         if (panelBridge != null) ItemIcons.install(classpath, File(gameDirPath))
         val jvmArguments = if (panelMod != null && panelBridge != null) {
-            baseJvmArguments + arrayOf(
-                "-Dfabric.addMods=" + panelMod.absolutePath,
+            baseJvmArguments + panelArguments(mode, version, panelMod).toTypedArray() + arrayOf(
                 "-Dbiomeria.dualscreen.session=" + panelBridge.directory.absolutePath,
                 "-Dbiomeria.map.directory=" + checkNotNull(panelBridge.terrainDirectory).absolutePath
             )
@@ -535,7 +535,7 @@ private fun JavaNativeViewportScreen(
     LaunchedEffect(activity.optionGuide.open) { showGameOptions = activity.optionGuide.open }
     val sessionStart = remember { android.os.SystemClock.elapsedRealtime() }
     LaunchedEffect(input, panelBridge) {
-        input.onHotbarSwap = { from, to -> panelBridge?.swapHotbar(from, to) }
+        if (panelBridge?.portable != true) input.onHotbarSwap = { from, to -> panelBridge?.swapHotbar(from, to) }
         input.slotScreen = { panelBridge?.slotScreen() == true }
         while (panelBridge != null) {
             panelBridge.guiScale()?.let { input.guiScale = it }
@@ -628,7 +628,7 @@ private fun JavaNativeViewportScreen(
         }
         showPause = false
     }
-    val collectTerrain = singleScreenMap || mapExpanded || (hud.dualScreen && hud.panelMap == PanelMapSource.BIOMERIA)
+    val collectTerrain = singleScreenMap || mapExpanded || (hud.dualScreen && (panelBridge?.portable == true || hud.panelMap == PanelMapSource.BIOMERIA))
     val selectMap by rememberUpdatedState {
         if (showOverlay || showKeyboard || showQuickMenu || showHudDialog || panelBridge == null || !hasPresentedFrame) false
         else if (mapExpanded) { mapExpanded = false; true }
@@ -642,13 +642,13 @@ private fun JavaNativeViewportScreen(
     val characterLook by CharacterLooks.look.collectAsState()
     val customSkin by CharacterLooks.customRevision.collectAsState()
     LaunchedEffect(panelBridge, characterLook, customSkin) {
-        val bridge = panelBridge ?: return@LaunchedEffect
+        val bridge = panelBridge?.takeUnless { it.portable } ?: return@LaunchedEffect
         withContext(Dispatchers.IO) { runCatching { CharacterLooks.send(activity.applicationContext, bridge, characterLook) } }
     }
     LaunchedEffect(panelBridge, collectTerrain, hud.showCoordinates, hud.showEntities) {
         withContext(Dispatchers.IO) {
             panelBridge?.collectTerrain(collectTerrain, hud.showCoordinates)
-            panelBridge?.collectEntities(collectTerrain && hud.showEntities)
+            panelBridge?.collectEntities(!panelBridge.portable && collectTerrain && hud.showEntities)
         }
     }
     LaunchedEffect(hud.cameraSpeed) { input.lookSpeed = hud.cameraSpeed.factor }
@@ -906,7 +906,7 @@ private fun JavaNativeViewportScreen(
                 renderScale = renderScale,
                 renderer = renderer,
                 canOpenInventory = captured,
-                hasPanel = panelBridge != null,
+                hasPanel = panelBridge?.portable == false,
                 bridge = panelBridge,
                 actions = GameMenuActions(
                     resume = { showOverlay = false },
@@ -975,6 +975,7 @@ private fun JavaNativeViewportScreen(
         GameQuickMenu(
             canOpenInventory = captured,
             hasMap = panelBridge != null,
+            hasSharing = panelBridge?.portable == false,
             mapVisible = hud.showMinimap,
             onClose = { showQuickMenu = false },
             onInventory = { showQuickMenu = false; if (!activity.openInventoryFromMenu()) pendingGameKey = 69 },
@@ -997,5 +998,3 @@ private fun JavaNativeViewportScreen(
         InternetWorldShareDialog(internetRoom) { showInternetDialog = false }
     }
 }
-
-

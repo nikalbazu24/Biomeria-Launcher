@@ -329,8 +329,8 @@ class JavaRuntimeManager(private val context: Context) {
         return target
     }
 
-    internal suspend fun dualScreenMod(): File = withContext(Dispatchers.IO) {
-        bundledJvmJar("dualscreen/biomeria-dual-screen.jar")
+    internal suspend fun dualScreenMod(mode: PanelMode): File = withContext(Dispatchers.IO) {
+        bundledJvmJar(if (mode == PanelMode.FABRIC_MOD) "dualscreen/biomeria-dual-screen.jar" else "dualscreen/biomeria-panel.jar")
     }
 
     internal suspend fun buildClasspath(game: PreparedJavaGame): String = withContext(Dispatchers.IO) {
