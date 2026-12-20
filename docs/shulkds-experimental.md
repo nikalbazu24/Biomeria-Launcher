@@ -11,6 +11,12 @@
 - Conserva el launcher, los biomas, las cuentas y los perfiles privados de Biomeria. `onStorage(null)` impide que ShulkDS seleccione su carpeta compartida. No se migra ningún mundo automáticamente.
 - Se mantienen los canales de actualización del launcher deshabilitados para esta muestra y el instalador nativo deshabilitado. No se cargan bibliotecas de mods nativos externas hasta revisar su ABI; los otros motores conservan sus rutas existentes.
 
+## Mejoras del panel Java en esta rama
+
+- El libro muestra primero las recetas que se pueden fabricar. Si la disponibilidad cambia, la receta seleccionada conserva su casilla mientras siga visible. Al cambiar de categoría o filtro, se limpia la selección.
+- El mapa grande indica el rumbo del jugador en ocho direcciones. El norte sigue arriba.
+- Al enviar los indicadores a la pantalla inferior, los FPS también se trasladan. Si la segunda pantalla se desconecta, vuelven a la principal.
+
 ## Origen y licencias
 
 ShulkDS [v1.0.9](https://github.com/NaiSenshin/ShulkDS/releases/tag/v1.0.9), commit [969b090d034316365c84a70ce03a7405dc71ba4c](https://github.com/NaiSenshin/ShulkDS/tree/969b090d034316365c84a70ce03a7405dc71ba4c).
@@ -31,7 +37,7 @@ En GitHub Actions, el flujo `Biomeria - ShulkDS experimental` compila sólo esta
 ## Pruebas físicas pendientes (no declarar estable hasta completarlas)
 
 - Instalar junto a Biomeria estable; comprobar que ninguna partida o configuración anterior cambia.
-- Crear dos tarjetas Rust y comprobar que sus mundos, opciones y archivos se mantienen separados al alternarlas.
+- Entrar en Mis mundos, elegir Nether y crear dos tarjetas Rust y comprobar que sus mundos, opciones y archivos se mantienen separados al alternarlas.
 - Preparación inicial y arranque en un ARM64 de una pantalla, AYN Thor y Retroid Pocket Duo.
 - Inventario, mapa, crafteo, intercambio, cursor, mando, teclado, giro, resolución y reconexión de la segunda pantalla.
 - Cerrar/abrir la tapa varias veces; comprobar guardado local, recuperación, ausencia de bloqueo y manejo distinto del multijugador.
@@ -41,4 +47,4 @@ En GitHub Actions, el flujo `Biomeria - ShulkDS experimental` compila sólo esta
 
 ## Próximas fases
 
-Tras validar este motor, unificar los ajustes de doble pantalla y suspensión con Java, ampliar su soporte a versiones compatibles, y mejorar el mapa/HUD y el crafteo de Biomeria. No se cambia `main` ni se reemplaza Starling en producción hasta superar las pruebas.
+Tras validar este motor, unificar los ajustes de doble pantalla y suspensión con Java, ampliar su soporte a versiones compatibles, y probar el panel Java con inventarios grandes y varias resoluciones. No se cambia `main` ni se reemplaza Starling en producción hasta superar las pruebas.

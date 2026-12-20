@@ -10,6 +10,15 @@ internal const val TERRAIN_TILE_SIZE = 16
 private const val WORLD_LIMIT = 30_000_000
 private val terrainScope = Regex("[0-9a-f]{32}")
 
+private val compassPoints = listOf("S", "SO", "O", "NO", "N", "NE", "E", "SE")
+
+/** Minecraft yaw starts at south and grows towards west. */
+internal fun mapHeading(yaw: Float): String {
+    if (!yaw.isFinite()) return "—"
+    val wrapped = (yaw % 360.0 + 360.0) % 360.0
+    return compassPoints[((wrapped + 22.5) / 45.0).toInt() % 8]
+}
+
 internal data class TerrainPosition(val scope: String, val x: Double, val y: Double, val z: Double, val yaw: Float)
 internal data class TerrainChunk(val x: Int, val z: Int)
 internal data class TerrainTile(val modifiedAt: Long, val pixels: IntArray)

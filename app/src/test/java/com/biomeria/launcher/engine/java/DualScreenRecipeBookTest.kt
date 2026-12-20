@@ -12,6 +12,19 @@ class DualScreenRecipeBookTest {
     private val manual = PanelRecipe(105, "Patrón especial", 1, PanelRecipeState.MANUAL)
 
     @Test
+    fun readyRecipesLeadInCatalogOrderAndInspectedTileStaysPut() {
+        val second = plank.copy(id = 108)
+        val recipes = listOf(chest, plank, manual, second)
+        assertEquals(listOf(plank, second, chest, manual), prioritizeCraftable(recipes))
+        val nowReady = chest.copy(state = PanelRecipeState.READY)
+        assertEquals(listOf(plank, second, nowReady, manual),
+            prioritizeCraftable(listOf(nowReady, plank, manual, second), chest.id, 2))
+        assertEquals(listOf(plank), prioritizeCraftable(listOf(plank), chest.id, 2))
+        assertEquals(listOf(plank, chest), prioritizeCraftable(listOf(chest, plank), chest.id, 99))
+        assertTrue(prioritizeCraftable(emptyList(), chest.id, 2).isEmpty())
+    }
+
+    @Test
     fun readsCatalogStatusAndGroupedMissingIngredients() {
         val missing = listOf(PanelStack("Tablones de roble / Tablones de abeto", 4))
         val result = requireNotNull(fixture(listOf(chest, plank), chest.id, missing))

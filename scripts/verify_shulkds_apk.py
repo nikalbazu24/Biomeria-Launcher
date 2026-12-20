@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 """Validate the isolated ShulkDS integration artifact; no nested APK is permitted."""
 import hashlib
+import shutil
+import subprocess
 import sys
+import tempfile
 from pathlib import Path
 from zipfile import ZipFile
 
@@ -23,6 +26,35 @@ NOTICES = {
     "assets/shulkds/licenses/create-MIT.txt",
     "assets/shulkds/licenses/iris-features-MIT.txt",
 }
+
+BRIDGE = {
+    "StarlingActivity": ("onImeHeight", "onPointerCaptureLost", "onStorage",
+                         "onClamshellHingeAngle", "onScreenPowerChanged"),
+    "SecondaryDisplay": ("onSurfaceReady", "onSurfaceDestroyed", "onImeActive",
+                         "onSecondaryImeHeight", "onTouch"),
+    "TextMirror": ("onMirrorEdit", "onMirrorAction", "onMirrorKey", "onMirrorDismissed"),
+    "DiagnosticsActivity": ("makeReport",),
+}
+EXPORTS = {"starling_on_create"} | {
+    f"Java_io_github_juanluci_starling_{cls}_{method}"
+    for cls, methods in BRIDGE.items() for method in methods
+}
+
+
+def check_exports(symbols):
+    missing = EXPORTS - set(symbols)
+    if missing:
+        raise ValueError("Missing ShulkDS exports: " + ", ".join(sorted(missing)))
+
+
+def verify_bridge(apk):
+    with ZipFile(apk) as package, tempfile.TemporaryDirectory() as folder:
+        library = Path(folder) / "libhorizon_android.so"
+        with package.open("lib/arm64-v8a/libhorizon_android.so") as src, library.open("wb") as dst:
+            shutil.copyfileobj(src, dst)
+        output = subprocess.check_output(["nm", "-D", "--defined-only", str(library)], text=True)
+        check_exports(line.split()[-1].split("@")[0] for line in output.splitlines() if line.strip())
+
 
 def sha256(path):
     digest = hashlib.sha256()
@@ -62,4 +94,5 @@ def verify(apk, upstream, expected_hash=UPSTREAM_SHA256):
 
 if __name__ == "__main__":
     verify(*sys.argv[1:])
-    print("Pinned ShulkDS ARM64 libraries, assets and license notices verified.")
+    verify_bridge(sys.argv[1])
+    print(f"Pinned ShulkDS ARM64 libraries, {len(EXPORTS)} native exports, assets and license notices verified.")

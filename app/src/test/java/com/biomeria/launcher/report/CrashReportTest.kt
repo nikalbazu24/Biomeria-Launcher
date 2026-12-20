@@ -42,6 +42,16 @@ class CrashReportTest {
     }
 
     @Test
+    fun scrubsAddressesAndPreservesVeryLongNonEmailText() {
+        val longWord = "x".repeat(200_000)
+        assertEquals(longWord, scrub(longWord))
+        assertEquals(
+            "Para [correo oculto], [correo oculto] y [correo oculto]",
+            scrub("Para uno+test@sub.example.cl, X.Y-z@a.com y $longWord@biomeria.cl")
+        )
+    }
+
+    @Test
     fun titleHasTheCodeAndTheBodyStaysUnderGitHubsLimit() {
         val report = buildReport("crash", "Boom\n" + "x".repeat(200_000), mapOf("Versión" to "1.0.8"))
         assertTrue(report.title.endsWith(report.fingerprint))

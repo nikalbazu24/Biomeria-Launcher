@@ -341,19 +341,22 @@ internal fun CraftPage(
     }
     var shelf by remember { mutableStateOf(RecipeShelf.ALL) }
     var onlyReady by remember { mutableStateOf(false) }
-    var selectedId by remember(live.generation) { mutableStateOf<Int?>(null) }
-    var focusIndex by remember(live.generation, shelf) { mutableIntStateOf(0) }
+    var selectedId by remember(live.generation, shelf, onlyReady) { mutableStateOf<Int?>(null) }
+    var selectedIndex by remember(live.generation, shelf, onlyReady) { mutableIntStateOf(0) }
+    var focusIndex by remember(live.generation, shelf, onlyReady) { mutableIntStateOf(0) }
     val snapshot = book
-    val results = remember(snapshot?.recipes, shelf, onlyReady) {
-        snapshot?.recipes.orEmpty().filter {
+    val results = remember(snapshot?.recipes, shelf, onlyReady, selectedId, selectedIndex) {
+        val matches = snapshot?.recipes.orEmpty().filter {
             (shelf == RecipeShelf.ALL || shelfOf(it) == shelf) && (!onlyReady || it.state == PanelRecipeState.READY)
         }
+        prioritizeCraftable(matches, selectedId, selectedIndex)
     }
-    val selected = snapshot?.recipes?.firstOrNull { it.id == selectedId }
-    var pending by remember { mutableStateOf<PendingCraft?>(null) }
+    val selected = results.firstOrNull { it.id == selectedId }
+    var pending by remember(live.generation) { mutableStateOf<PendingCraft?>(null) }
     val busy = pending != null
 
     fun inspect(recipe: PanelRecipe) {
+        selectedIndex = results.indexOfFirst { it.id == recipe.id }.coerceAtLeast(0)
         selectedId = recipe.id
         bridge.send(live, PanelCommand.INSPECT_RECIPE, recipe.id)
     }
@@ -398,7 +401,12 @@ internal fun CraftPage(
         register(if (showRecipes) { action: PanelPadAction -> padAction(action) } else null)
         onDispose { register(null) }
     }
-    LaunchedEffect(controllerActive, focusIndex, showRecipes) {
+    LaunchedEffect(results.size, selectedId, selected) {
+        focusIndex = focusIndex.coerceIn(0, results.lastIndex.coerceAtLeast(0))
+        if (selected == null) selectedId = null
+    }
+    LaunchedEffect(shelf, onlyReady) { gridState.scrollToItem(0) }
+    LaunchedEffect(controllerActive, focusIndex, showRecipes, results.size) {
         if (controllerActive && showRecipes && results.isNotEmpty()) gridState.animateScrollToItem(focusIndex.coerceIn(0, results.lastIndex))
     }
 

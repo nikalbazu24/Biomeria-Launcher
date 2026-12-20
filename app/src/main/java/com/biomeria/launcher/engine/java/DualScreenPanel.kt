@@ -525,7 +525,7 @@ private fun DualScreenPanel(
                     if (pageTips.size > 1) ({ tipIndex++ }) else null, tipModifier)
                 else -> Spacer(tipModifier)
             }
-            if (hud.widgetsBelow) GameWidgets(hud, fps, bridge)
+            if (hud.widgetsBelow) GameWidgets(hud, fps, bridge, lowerScreen = true)
             if (hud.showPadChip) ControllerChip(controllerActive) { activity.releaseLowerGamepad() }
         }
     }

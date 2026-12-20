@@ -47,7 +47,8 @@ private val secrets = listOf(
     Regex("""eyJ[A-Za-z0-9_\-]{8,}\.[A-Za-z0-9_\-]{8,}\.[A-Za-z0-9_\-]{8,}""") to "[token oculto]",
     Regex("""(?i)(access[_-]?token|refresh[_-]?token|session[_-]?id|accessToken|--accessToken|--uuid|--username|password|secret)[=:\s\"']+[^\s\"',&]{4,}""") to "$1=[oculto]",
     Regex("""(?i)Setting user:\s*\S+""") to "Setting user: [oculto]",
-    Regex("""[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}""") to "[correo oculto]",
+    // Start once per candidate, even on unbroken log lines with no @.
+    Regex("""(?<![A-Za-z0-9._%+\-])[A-Za-z0-9._%+\-]++@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}""") to "[correo oculto]",
     Regex("""\b[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\b""") to "[id oculto]",
     Regex("""\bgh[pousr]_[A-Za-z0-9]{20,}\b|\bgithub_pat_[A-Za-z0-9_]{20,}\b""") to "[token oculto]"
 )

@@ -5,7 +5,7 @@ from pathlib import Path
 from zipfile import ZipFile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from verify_shulkds_apk import REQUIRED, NOTICES, sha256, verify
+from verify_shulkds_apk import REQUIRED, NOTICES, EXPORTS, check_exports, sha256, verify
 
 
 class VerifyShulkDSApkTest(unittest.TestCase):
@@ -53,6 +53,12 @@ class VerifyShulkDSApkTest(unittest.TestCase):
         self.hash = "0" * 64
         with self.assertRaisesRegex(ValueError, "SHA-256"):
             self.check()
+
+    def test_bridge_requires_touch_hinge_and_activity_entry_point(self):
+        check_exports(EXPORTS | {"extra"})
+        for suffix in ("SecondaryDisplay_onTouch", "StarlingActivity_onClamshellHingeAngle", "starling_on_create"):
+            with self.subTest(suffix=suffix), self.assertRaisesRegex(ValueError, suffix):
+                check_exports(name for name in EXPORTS if not name.endswith(suffix))
 
     def test_nested_apk_rejected(self):
         self.bundled["assets/shulkds.apk"] = b"nested"

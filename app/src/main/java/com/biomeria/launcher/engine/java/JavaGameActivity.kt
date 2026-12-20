@@ -833,7 +833,7 @@ private fun JavaNativeViewportScreen(
                     }
                 }
             }
-            if (hud.showFps) {
+            if (hud.showFps && (!hud.widgetsBelow || !activity.lowerPanelVisible)) {
                 FpsCounter(fps, Modifier.align(Alignment.TopStart).windowInsetsPadding(WindowInsets.displayCutout)
                     .padding(start = 6.dp, top = 4.dp))
             }
