@@ -1,5 +1,7 @@
 package com.biomeria.launcher.ui.workshop
 
+import com.biomeria.launcher.engine.rust.bundledRustEngine
+import com.biomeria.launcher.engine.rust.RustEngine
 import android.content.ActivityNotFoundException
 import android.provider.OpenableColumns
 import androidx.activity.compose.BackHandler
@@ -76,7 +78,13 @@ internal fun StarlingWorkshopScreen(
     ) {
         PageHeader("Taller de Rust", instance.title, onBack)
         Column(Modifier.fillMaxWidth().background(Biomeria.colors.surfaceCard, PanelShape).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            verticalArrangement = Arrangement.spacedBy(8.dp)) workshop@{
+            if (bundledRustEngine == RustEngine.SHULKDS) {
+                Text("ShulkDS experimental", style = MaterialTheme.typography.titleLarge)
+                Text("Los mods nativos externos están desactivados en esta prueba. Puedes abrir el juego desde Mis mundos.")
+                LauncherButton("Volver a Mis mundos", onBack)
+                return@workshop
+            }
             Text("Mods de Starling", style = MaterialTheme.typography.titleLarge)
             Text("Elige un .hmod de Horizon 0.2. El motor integrado comprueba el paquete y muestra el resultado en su taller.")
             LauncherButton("Importar mod", {

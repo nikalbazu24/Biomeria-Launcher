@@ -1,5 +1,7 @@
 package com.biomeria.launcher.ui.hub
 
+import com.biomeria.launcher.engine.rust.bundledRustEngine
+import com.biomeria.launcher.engine.rust.RustEngine
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -138,8 +140,13 @@ internal fun LibraryPage(
     }
 }
 
-/** Motors that are shown in the library but can't be opened yet. Empty this set to enable them. */
-internal val ComingSoonEngines: Set<EngineType> = setOf(EngineType.BEDROCK, EngineType.RUST)
+internal fun unavailableEngines(engine: RustEngine): Set<EngineType> = when (engine) {
+    RustEngine.SHULKDS -> setOf(EngineType.BEDROCK)
+    RustEngine.STARLING -> setOf(EngineType.BEDROCK, EngineType.RUST)
+}
+
+// Used by both the library controls and the actual launch path in HubScreen.
+internal val ComingSoonEngines = unavailableEngines(bundledRustEngine)
 
 @Composable
 private fun WorldHero(
@@ -211,7 +218,8 @@ private fun WorldHero(
                 } else when (instance.engine) {
                     EngineType.JAVA -> "Minecraft Java con mods, mapa con marcas y pantalla dual para tu consola."
                     EngineType.BEDROCK -> bedrock.launchProblem() ?: "Abre la app oficial de Minecraft Bedrock."
-                    EngineType.RUST -> starling.starlingLaunchProblem() ?: "El motor nativo Starling, pensado para correr fluido en consolas Android."
+                    EngineType.RUST -> starling.starlingLaunchProblem()
+                        ?: "Prueba de doble pantalla · Minecraft 26.3. Usa un mundo nuevo para probar el guardado."
                 },
                 color = Color(0xFFD6DEE2), style = MaterialTheme.typography.bodyMedium,
                 maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 440.dp)
@@ -241,7 +249,7 @@ private fun WorldHero(
                         }
                         EngineType.RUST -> {
                             PlayButton("Jugar", Icons.Default.PlayArrow, onPlay, enabled = starling?.canOpen == true)
-                            LauncherButton("Taller", onWorkshop, enabled = starling?.canOpen == true)
+                            if (bundledRustEngine != RustEngine.SHULKDS) LauncherButton("Taller", onWorkshop, enabled = starling?.canOpen == true)
                             LauncherButton("Diagnóstico", onStarlingDiagnostics)
                         }
                         }

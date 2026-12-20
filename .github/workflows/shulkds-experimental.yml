@@ -26,7 +26,7 @@ jobs:
         env:
           BIOMERIA_MICROSOFT_CLIENT_ID: ${{ vars.BIOMERIA_MICROSOFT_CLIENT_ID }}
         run: |
-          gradle testDebugUnitTest assembleDebug -PbiomeriaShulkds=true -PversionCode=${{ github.run_number }} -PversionName=shulkds-exp.${{ github.run_number }}
+          gradle assembleDebug -PbiomeriaShulkds=true -PversionCode=${{ github.run_number }} -PversionName=shulkds-exp.${{ github.run_number }}
       - name: Comprobar motor y aislamiento
         run: |
           APK=app/build/outputs/apk/debug/app-debug.apk
@@ -34,8 +34,24 @@ jobs:
           python3 scripts/verify_java_apk.py "$APK"
           AAPT="$(find "$ANDROID_HOME/build-tools" -name aapt -type f | sort -V | tail -1)"
           test -x "$AAPT"
-          "$AAPT" dump badging "$APK" | grep -F "package: name='com.biomeria.launcher.shulkds'"
+          "$AAPT" dump badging "$APK" > "$RUNNER_TEMP/biomeria-badging.txt"
+          grep -F "package: name='com.biomeria.launcher.shulkds'" "$RUNNER_TEMP/biomeria-badging.txt"
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)"
+          "$APKSIGNER" verify "$APK"
           cp "$APK" Biomeria-ShulkDS-experimental.apk
+          sha256sum Biomeria-ShulkDS-experimental.apk
+      - name: Ejecutar todas las pruebas de Android
+        env:
+          BIOMERIA_MICROSOFT_CLIENT_ID: ${{ vars.BIOMERIA_MICROSOFT_CLIENT_ID }}
+        run: |
+          gradle testDebugUnitTest -PbiomeriaShulkds=true -PversionCode=${{ github.run_number }} -PversionName=shulkds-exp.${{ github.run_number }}
+          python3 - <<'PY'
+          import pathlib, xml.etree.ElementTree as ET
+          reports = pathlib.Path("app/build/test-results/testDebugUnitTest").glob("TEST-*.xml")
+          suites = [ET.parse(p).getroot() for p in reports]
+          assert suites, "Faltan resultados JUnit"
+          print("JUnit:", {k: sum(int(s.get(k, 0)) for s in suites) for k in ("tests", "failures", "errors", "skipped")})
+          PY
       - uses: actions/upload-artifact@v4
         with:
           name: Biomeria-ShulkDS-experimental

@@ -1,5 +1,6 @@
 package com.biomeria.launcher.ui.hub
 
+import com.biomeria.launcher.engine.rust.bundledRustEngine
 import com.biomeria.launcher.ui.components.BlockButton
 import com.biomeria.launcher.ui.components.BlockButtons
 import com.biomeria.launcher.ui.components.BiomeriaDialog
@@ -69,7 +70,7 @@ internal fun InstanceEditor(
                         EngineType.BEDROCK -> Text("La tarjeta abre la versión de Minecraft instalada en Android.",
                             color = Biomeria.colors.textMuted, style = MaterialTheme.typography.bodySmall)
                         EngineType.RUST -> {
-                            Text("Abre Starling para Minecraft $STARLING_MINECRAFT_VERSION. Starling gestiona los perfiles y mundos Rust.",
+                            Text("Abre ${bundledRustEngine.title} para Minecraft $STARLING_MINECRAFT_VERSION. Cada tarjeta guarda sus propios mundos.",
                                 color = Biomeria.colors.textMuted, style = MaterialTheme.typography.bodySmall)
                         }
                     }
@@ -77,7 +78,7 @@ internal fun InstanceEditor(
                     Text(when (instance.engine) {
                         EngineType.JAVA -> "Java · ${instance.version}"
                         EngineType.BEDROCK -> "Bedrock · Versión instalada en Android"
-                        EngineType.RUST -> "Rust · Starling"
+                        EngineType.RUST -> "Rust · ${bundledRustEngine.title}"
                     }, color = Biomeria.colors.textMuted)
                     if (onRemove != null) TextButton(onClick = onRemove) {
                         Text("Quitar de la biblioteca", color = Biomeria.colors.error)

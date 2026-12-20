@@ -74,6 +74,15 @@ class StarlingReportTest {
         assertEquals(missing.launchProblem(), (null as StarlingInstallation?).launchProblem())
     }
 
+    @Test
+    fun namesExperimentalRuntimeWithoutRelabelingExistingStarlingProfiles() {
+        val testEngine = StarlingInstallation("1.0.9", true, RustEngine.SHULKDS)
+        assertEquals("Rust integrado · ShulkDS 1.0.9 · experimental", testEngine.label)
+        assertNull(testEngine.launchProblem())
+        assertEquals("Rust integrado · Starling 0.9.0", StarlingInstallation("0.9.0", true).label)
+        assertEquals("Rust integrado", StarlingInstallation(null, false).label)
+    }
+
     private fun zip(name: String, entries: Map<String, String>, declared: Set<String>): File =
         folder.newFile(name).apply {
             ZipOutputStream(outputStream()).use { output ->
