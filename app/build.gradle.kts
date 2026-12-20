@@ -14,7 +14,9 @@ plugins {
 val buildVersionCode = (project.findProperty("versionCode") as String?)?.toIntOrNull() ?: 1
 val buildVersionName = (project.findProperty("versionName") as String?) ?: "1.0.0-beta.1"
 // Sample builds install next to the real app and never check for updates.
-val biomeriaSample = (project.findProperty("biomeriaSample") as String?) == "true"
+// The ShulkDS port is deliberately a parallel, non-updating installation.
+val shulkdsExperimental = (project.findProperty("biomeriaShulkds") as String?) == "true"
+val biomeriaSample = shulkdsExperimental || (project.findProperty("biomeriaSample") as String?) == "true"
 val microsoftApplicationId = providers.gradleProperty("microsoftClientId")
     .orElse(providers.environmentVariable("BIOMERIA_MICROSOFT_CLIENT_ID")).orElse("").get().trim()
 require(microsoftApplicationId.isEmpty() || microsoftApplicationId.matches(Regex("[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}"))) {
@@ -114,14 +116,29 @@ val unpackMobileGlues by tasks.registering(Sync::class) {
     }
     into(rendererJniLibs)
 }
-val starlingArchive = layout.buildDirectory.file("downloads/starling-0.9.0-arm64.apk")
-val starlingRuntime = layout.buildDirectory.dir("generated/starling")
+// The complete runtime must match its Java/JNI bridge. Never mix native builds.
+val rustEngineVersion = if (shulkdsExperimental) "1.0.9" else "0.9.0"
+val rustArchiveName = if (shulkdsExperimental) "shulkds-1.0.9-arm64-v8a.apk" else "starling-0.9.0-arm64.apk"
+val starlingArchive = layout.buildDirectory.file("downloads/$rustArchiveName")
+val starlingRuntime = layout.buildDirectory.dir(if (shulkdsExperimental) "generated/shulkds-runtime" else "generated/starling")
+val shulkBridge = layout.buildDirectory.dir("generated/shulkds-bridge")
+val prepareShulkBridge by tasks.registering(Sync::class) {
+    from("src/starling/java") {
+        exclude("io/github/juanluci/starling/StarlingActivity.java", "io/github/juanluci/starling/TextMirror.java")
+    }
+    from("src/shulkds/java")
+    into(shulkBridge)
+}
 val downloadStarlingArm64 by tasks.registering {
-    val sha256 = "fd31e8d90a0e787c315846ddaa81e66cc916607e67cba702658d2d569689a571"
+    val sha256 = if (shulkdsExperimental)
+        "692a2ca381fb7912d2897bacab6cf81521c22a665bb73c0b222a0b60ea6ecb1e"
+        else "fd31e8d90a0e787c315846ddaa81e66cc916607e67cba702658d2d569689a571"
     inputs.property("sha256", sha256)
     outputs.file(starlingArchive)
     doLast {
-        val url = "https://github.com/starling-client/starling/releases/download/v0.9.0/starling-0.9.0-arm64-v8a.apk"
+        val url = if (shulkdsExperimental)
+            "https://github.com/NaiSenshin/ShulkDS/releases/download/v1.0.9/shulkds-1.0.9-arm64-v8a.apk"
+            else "https://github.com/starling-client/starling/releases/download/v0.9.0/starling-0.9.0-arm64-v8a.apk"
         val bytes = verifiedDownload(url, sha256)
         starlingArchive.get().asFile.apply { parentFile.mkdirs() }.writeBytes(bytes)
     }
@@ -129,7 +146,8 @@ val downloadStarlingArm64 by tasks.registering {
 val unpackStarlingArm64 by tasks.registering(Sync::class) {
     dependsOn(downloadStarlingArm64)
     from({ zipTree(starlingArchive.get().asFile) }) {
-        include("lib/arm64-v8a/*.so", "assets/prepare-kit.zip", "assets/lowbudget.zip",
+        if (shulkdsExperimental) include("lib/arm64-v8a/*.so", "assets/**")
+        else include("lib/arm64-v8a/*.so", "assets/prepare-kit.zip", "assets/lowbudget.zip",
             "assets/StarlingVisuals.zip", "assets/diagnostic-fonts/*.ttf")
         eachFile {
             if (path.startsWith("lib/")) path = "jniLibs/" + path.removePrefix("lib/")
@@ -244,6 +262,7 @@ val dualScreenMod = tasks.register<Jar>("dualScreenMod") {
 tasks.named("preBuild") {
     dependsOn(unpackJnaAndroid, unpackLwjglAndroid, unpackMobileGlues, unpackStarlingArm64, prepareLwjglJars,
         neoForgeBootstrapJar, prepareElyAgent, dualScreenMod)
+    if (shulkdsExperimental) dependsOn(prepareShulkBridge)
 }
 
 android {
@@ -257,12 +276,19 @@ android {
         versionCode = buildVersionCode
         versionName = buildVersionName
         buildConfigField("String", "MICROSOFT_CLIENT_ID", "\"$microsoftApplicationId\"")
-        buildConfigField("String", "REPORT_TOKEN", "\"$reportToken\"")
+        buildConfigField("String", "REPORT_TOKEN", "\"${if (shulkdsExperimental) "" else reportToken}\"")
         buildConfigField("String", "REPORT_REPO", "\"$reportRepo\"")
         buildConfigField("String", "CURSEFORGE_API_KEY", "\"$curseForgeApiKey\"")
         buildConfigField("boolean", "SAMPLE_BUILD", biomeriaSample.toString())
-        manifestPlaceholders["appLabel"] = if (biomeriaSample) "Biomeria (muestra)" else "Biomeria"
-        if (biomeriaSample) applicationIdSuffix = ".muestra"
+        buildConfigField("boolean", "SHULKDS_EXPERIMENTAL", shulkdsExperimental.toString())
+        buildConfigField("String", "RUST_ENGINE_VERSION", "\"$rustEngineVersion\"")
+        manifestPlaceholders["appLabel"] = when {
+            shulkdsExperimental -> "Biomeria (Rust experimental)"
+            biomeriaSample -> "Biomeria (muestra)"
+            else -> "Biomeria"
+        }
+        if (shulkdsExperimental) applicationIdSuffix = ".shulkds"
+        else if (biomeriaSample) applicationIdSuffix = ".muestra"
 
         ndk {
             abiFilters += listOf("arm64-v8a")
@@ -307,9 +333,10 @@ android {
     sourceSets.getByName("main").assets.srcDir(elyAgentAssets)
     sourceSets.getByName("main").assets.srcDir(dualScreenAssets)
     sourceSets.getByName("main").apply {
-        java.srcDir("src/starling/java")
+        java.srcDir(if (shulkdsExperimental) shulkBridge else file("src/starling/java"))
         res.srcDir("src/starling/res")
         assets.srcDir("src/starling/assets")
+        if (shulkdsExperimental) assets.srcDir("src/shulkds/assets")
         jniLibs.srcDir(starlingRuntime.map { it.dir("jniLibs") })
         assets.srcDir(starlingRuntime.map { it.dir("assets") })
     }
@@ -317,6 +344,7 @@ android {
     packaging.jniLibs.keepDebugSymbols.addAll(setOf("**/libhorizon*.so", "**/libstarling*.so",
         "**/libmod*.so", "**/lib*hook*.so", "**/libemutls.so", "**/libadrenotools.so", "**/libc++_shared.so"))
     // La JVM de Minecraft carga las bibliotecas desde applicationInfo.nativeLibraryDir.
+    if (shulkdsExperimental) packaging.jniLibs.keepDebugSymbols.add("**/*.so")
     packaging.jniLibs.useLegacyPackaging = true
     packaging.jniLibs.keepDebugSymbols.addAll(
         setOf("**/liblwjgl.so", "**/liblwjgl_opengl.so", "**/liblwjgl_stb.so", "**/liblwjgl_tinyfd.so")

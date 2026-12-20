@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
+import com.biomeria.launcher.BuildConfig
 import com.biomeria.launcher.data.GameInstance
 import io.github.juanluci.starling.DiagnosticsActivity
 import io.github.juanluci.starling.LauncherActivity
@@ -11,10 +12,10 @@ import io.github.juanluci.starling.BiomeriaProfiles
 import java.io.File
 
 internal const val STARLING_MINECRAFT_VERSION = "26.3"
-private const val STARLING_VERSION = "0.9.0"
+private val STARLING_VERSION = BuildConfig.RUST_ENGINE_VERSION
 
 internal data class StarlingInstallation(val version: String?, val canOpen: Boolean) {
-    val label: String get() = listOfNotNull("Rust integrado", version?.let { "Starling $it" }).joinToString(" · ")
+    val label: String get() = listOfNotNull("Rust integrado", version?.let { if (BuildConfig.SHULKDS_EXPERIMENTAL) "ShulkDS $it · experimental" else "Starling $it" }).joinToString(" · ")
 }
 
 internal fun StarlingInstallation?.launchProblem(): String? = when {
