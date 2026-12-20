@@ -6,7 +6,7 @@
 
 - Opción de compilación `-PbiomeriaShulkds=true`. Sin ella se mantiene Starling 0.9.0, el puente original y el identificador de la aplicación estable.
 - La variante experimental usa ShulkDS 1.0.9 ARM64 (Minecraft Java 26.3). Descarga la versión fijada y valida el SHA-256 antes de extraer bibliotecas y recursos. No se incluye otro APK ni se instala una aplicación externa.
-- Aplicación independiente: `com.biomeria.launcher.shulkds`, nombre «Biomeria (Rust experimental)», muestra sin actualizaciones automáticas; sin token de reportes.
+- Aplicación independiente: `com.biomeria.launcher.dual`, nombre «Biomeria (Doble pantalla)», muestra sin actualizaciones automáticas; sin token de reportes.
 - Puente JNI específico para `SecondaryDisplay`, superficies gráficas, táctil, IME, bisagra, eventos de pantalla y telemetría de batería/hora. Las funciones del motor (minimapa, panel de inventario, crafteo, suspensión, FSR) provienen del ShulkDS fijado: todavía no se han validado en el hardware de Biomeria.
 - Conserva el launcher, los biomas, las cuentas y los perfiles privados de Biomeria. `onStorage(null)` impide que ShulkDS seleccione su carpeta compartida. No se migra ningún mundo automáticamente.
 - Se mantienen los canales de actualización del launcher deshabilitados para esta muestra y el instalador nativo deshabilitado. No se cargan bibliotecas de mods nativos externas hasta revisar su ABI; los otros motores conservan sus rutas existentes.
@@ -14,6 +14,30 @@
 ## Primera prueba
 
 Instala la APK de depuración en Android ARM64 (Android 8 o superior). Elige **Probar ShulkDS** en el último paso de la bienvenida, o entra en **Mis mundos** y elige la tarjeta **Nether · ShulkDS**. Pulsa **Jugar** y completa la preparación que solicite el motor. Usa un mundo nuevo. Guarda, cierra y comprueba que puedes volver a entrar antes de probar la segunda pantalla. Si el motor falla, abre **Diagnóstico** desde la tarjeta. La muestra omite la descarga automática del mundo Java de ejemplo.
+
+Esta muestra se instala también junto a la prueba Rust anterior. No desinstales esa prueba para instalar la nueva. Android no comparte los perfiles entre ambas.
+
+## Segunda pantalla en Java
+
+En una instancia Java (Bosque), abre **Doble pantalla**, activa la opción y elige **Mapa** como pestaña inicial. La muestra elige Mapa por defecto para nuevas configuraciones. Toca **Barra ↓** para mover la barra rápida arriba, ocultarla o volver a situarla abajo. La preferencia se conserva en el dispositivo. Los indicadores de FPS y batería se configuran en **Controles y HUD**.
+
+| Entorno | Integración y límites |
+| --- | --- |
+| Rust 26.3 | Motor nativo de ShulkDS con su propia pantalla inferior. |
+| Java 1.21.4 con Fabric | Mantiene el mod de Biomeria, con las nuevas lecturas y la barra del mapa. |
+| Vanilla, Fabric y Quilt en el catálogo Java | Adaptador experimental con inventario, cuadrícula manual, contenedores compatibles y terreno. El libro de recetas depende de la API de cada versión. |
+| NeoForge 1.21.4 | Adaptador experimental con nombres propios de NeoForge. |
+| Bedrock externo | No proporciona datos a este adaptador Java. |
+
+La ruta portátil requiere un runtime con `libinstrument.so`. El lanzador añade su propio JAR al inicio de la JVM, sin transformar las clases ni instalar Fabric en una instancia Vanilla. El observador espera al primer fotograma, usa el ejecutor del cliente y permite una sola lectura pendiente. Los comandos comprueban la sesión y se descartan al cambiar de mundo, pantalla o contenedor. No se fuerzan cargas de terreno. El juego conserva sus menús originales en la ruta portátil.
+
+Las tablas de Vanilla son un subconjunto de [FabricMC/intermediary](https://github.com/FabricMC/intermediary) (CC0). Se regeneran con `python3 scripts/panel_symbols.py app/src/dualScreenMod/resources/panel`. NeoForge usa una tabla independiente para 1.21.4. La comprobación `scripts/verify_portable_panel.py` revisa los JAR incluidos y el arranque del adaptador. La prueba `scripts/panel_smoke.py` usa un cliente simulado y datos ficticios. Las dos reciben como argumento la ruta de la APK.
+
+### Qué falta validar en el dispositivo
+
+- Probar varias versiones con una partida nueva. Contrastar el contenido de las ranuras, el reloj y el rumbo con el juego y comprobar el cambio de dimensión.
+- Abrir mesas, cofres y hornos. Comprobar que una orden enviada antes de cambiar de menú no actúa sobre el siguiente. Desconectar la segunda pantalla y comprobar el inventario original.
+- El adaptador no traslada a Java el comercio rápido de aldeanos, la suspensión por bisagra ni la ocultación de la barra superior de ShulkDS. La fuente del mapa es el terreno de Biomeria. El radar y el editor de personaje siguen en la ruta del mod original.
 
 ## Mejoras del panel Java en esta rama
 

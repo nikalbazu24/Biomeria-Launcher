@@ -645,7 +645,9 @@ private fun JavaNativeViewportScreen(
         val bridge = panelBridge?.takeUnless { it.portable } ?: return@LaunchedEffect
         withContext(Dispatchers.IO) { runCatching { CharacterLooks.send(activity.applicationContext, bridge, characterLook) } }
     }
-    LaunchedEffect(panelBridge, collectTerrain, hud.showCoordinates, hud.showEntities) {
+    LaunchedEffect(panelBridge, collectTerrain, hud.showCoordinates, hud.showEntities, hasPresentedFrame) {
+        // Wait until Minecraft has initialized its display and singleton on its own thread.
+        if (!hasPresentedFrame) return@LaunchedEffect
         withContext(Dispatchers.IO) {
             panelBridge?.collectTerrain(collectTerrain, hud.showCoordinates)
             panelBridge?.collectEntities(!panelBridge.portable && collectTerrain && hud.showEntities)

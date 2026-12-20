@@ -266,7 +266,8 @@ class DualScreenBridgeTest {
         }
         val reading = requireNotNull(bridge.readInventory()?.readings)
         assertEquals("Nether", worldLabel(reading.dimension))
-        assertEquals("Soul sand valley", worldLabel(reading.biome))
+        assertEquals("Valle de arena de almas", worldLabel(reading.biome))
+        assertEquals("Crystal forest", worldLabel("custom:crystal_forest"))
         assertEquals("E", mapHeading(requireNotNull(reading.yaw)))
         assertEquals(6000, reading.ticks)
         java.io.RandomAccessFile(file, "rw").use { it.setLength(file.length() - 1) }

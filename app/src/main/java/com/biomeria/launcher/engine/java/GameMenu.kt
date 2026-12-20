@@ -192,7 +192,7 @@ internal fun BiomeriaGameMenu(
                         modifier = Modifier.weight(1f).fillMaxWidth())
                 }
                 GameMenuTab.PERFORMANCE -> PerformanceTab(hud, onHud, heapMb, renderScale, renderer)
-                GameMenuTab.HUD -> HudTab(hud, onHud)
+                GameMenuTab.HUD -> HudTab(hud, onHud, bridge?.portable == true)
                 GameMenuTab.LOG -> LogTab(logLines, technical)
                 GameMenuTab.EXIT -> ExitTab(actions, saving, onBack = { onTab(GameMenuTab.GAME) })
             }
@@ -330,7 +330,7 @@ private fun PerformanceTab(hud: GameHudSettings, onHud: (GameHudSettings) -> Uni
 }
 
 @Composable
-private fun HudTab(hud: GameHudSettings, onHud: (GameHudSettings) -> Unit) {
+private fun HudTab(hud: GameHudSettings, onHud: (GameHudSettings) -> Unit, portable: Boolean) {
     val palette = Biomeria.colors
     Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Column(Modifier.weight(1f).fillMaxHeight().background(palette.surfaceCard, PanelShape)
@@ -350,7 +350,7 @@ private fun HudTab(hud: GameHudSettings, onHud: (GameHudSettings) -> Unit) {
             if (hud.dualScreen) {
                 Text("Doble pantalla", fontWeight = FontWeight.ExtraBold, style = PanelText.body,
                     modifier = Modifier.padding(top = 6.dp))
-                PanelPreferenceControls(hud, onHud)
+                PanelPreferenceControls(hud, onHud, portable)
             }
             Text("Los botones se cambian en Controles y HUD, en la pantalla de preparación.",
                 color = palette.textMuted, style = PanelText.detail)

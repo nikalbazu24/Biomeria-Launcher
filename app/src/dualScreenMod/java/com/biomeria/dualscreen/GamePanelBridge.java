@@ -170,7 +170,7 @@ public final class GamePanelBridge {
             disabled = true;
             try { Files.createFile(root.resolve("panel-unavailable")); } catch (IOException ignored) {}
             clearRoute();
-            System.err.println("[BIOMERIA] El panel Fabric no pudo leer la sesión del juego: " + error.getClass().getSimpleName());
+            System.err.println("[BIOMERIA] El panel Java no pudo leer la sesión del juego: " + error);
         } catch (IOException ignored) {
             // Android can close the panel or dispose the session between ticks.
         }
@@ -210,6 +210,10 @@ public final class GamePanelBridge {
             updateRadar(root, client, world, player, px, py, pz, mapVisible);
         } catch (ReflectiveOperationException | RuntimeException | LinkageError error) {
             terrainFailed = true;
+            try {
+                Files.deleteIfExists(root.resolve("terrain-state"));
+                Files.createFile(root.resolve("terrain-unavailable"));
+            } catch (IOException ignored) {}
             System.err.println("[BIOMERIA] Mapa de terreno no disponible: " + error);
         } catch (IOException ignored) {
             // A tile write failure must not interrupt the container handoff.
@@ -507,7 +511,7 @@ public final class GamePanelBridge {
             chestHandler = type(loader, 1707);
             furnaceScreen = type(loader, portable ? 465 : 3873);
             furnaceHandler = type(loader, portable ? 1720 : 3858);
-            chestRows = chestHandler.getMethod(member("method_17388"));
+            chestRows = portable ? null : chestHandler.getMethod(member("method_17388"));
             Class<?> furnace = type(loader, 1720);
             Method cook = null, fuel = null, burning = null;
             try {

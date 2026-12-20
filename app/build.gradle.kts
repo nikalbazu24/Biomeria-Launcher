@@ -292,11 +292,11 @@ android {
         buildConfigField("boolean", "SHULKDS_EXPERIMENTAL", shulkdsExperimental.toString())
         buildConfigField("String", "RUST_ENGINE_VERSION", "\"$rustEngineVersion\"")
         manifestPlaceholders["appLabel"] = when {
-            shulkdsExperimental -> "Biomeria (Rust experimental)"
+            shulkdsExperimental -> "Biomeria (Doble pantalla)"
             biomeriaSample -> "Biomeria (muestra)"
             else -> "Biomeria"
         }
-        if (shulkdsExperimental) applicationIdSuffix = ".shulkds"
+        if (shulkdsExperimental) applicationIdSuffix = ".dual"
         else if (biomeriaSample) applicationIdSuffix = ".muestra"
 
         ndk {

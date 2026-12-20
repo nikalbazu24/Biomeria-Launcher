@@ -145,7 +145,8 @@ fun JavaLaunchScreen(
             settings.getFloat("pause-opacity-" + instance.id, .65f).coerceIn(.15f, 1f),
             settings.getBoolean("dual-screen-" + instance.id, settings.getBoolean("dual-screen-default", false)),
             settings.getBoolean("panel-crafting-" + instance.id, true),
-            PanelPage.fromPreference(settings.getString("panel-home-" + instance.id, null)),
+            PanelPage.fromPreference(settings.getString("panel-home-" + instance.id,
+                if (com.biomeria.launcher.BuildConfig.SHULKDS_EXPERIMENTAL) PanelPage.MAP.name else null)),
             PanelMapSource.fromPreference(settings.getString("panel-map-" + instance.id, null)),
             settings.getBoolean("panel-compact-" + instance.id, false),
             settings.getBoolean("panel-chests-" + instance.id, true),
@@ -488,7 +489,8 @@ fun JavaLaunchScreen(
         bindings, { mapping ->
             bindings = mapping
             settings.edit().putString("controls-" + instance.id, encodeGamepadActions(mapping)).apply()
-        }, hud, ::saveHud, { showControls = false }
+        }, hud, ::saveHud, { showControls = false }, portable = com.biomeria.launcher.BuildConfig.SHULKDS_EXPERIMENTAL &&
+            panelMode(instance.version, instance.configuredModLoader) != PanelMode.FABRIC_MOD
     )
 
 }

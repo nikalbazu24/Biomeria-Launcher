@@ -1,5 +1,6 @@
 package com.biomeria.dualscreen;
 
+import java.io.IOException;
 import java.lang.instrument.Instrumentation;
 import java.lang.reflect.Method;
 import java.nio.file.Files;
@@ -15,6 +16,16 @@ public final class PanelAgent {
     private static final AtomicBoolean pending = new AtomicBoolean();
     private static volatile boolean stopped;
 
+    private static void disconnect(Throwable error) {
+        stopped = true;
+        System.err.println("[BIOMERIA] Panel no disponible: " + error);
+        String session = System.getProperty("biomeria.dualscreen.session", "");
+        if (!session.isBlank()) {
+            try { Files.createFile(Path.of(session, "panel-unavailable")); }
+            catch (IOException | RuntimeException ignored) {}
+        }
+    }
+
     public static void premain(String ignored, Instrumentation runtime) {
         try {
             PanelNames.load();
@@ -24,7 +35,7 @@ public final class PanelAgent {
             thread.setDaemon(true);
             thread.start();
         } catch (Exception | LinkageError error) {
-            System.err.println("[BIOMERIA] Panel no disponible: " + error);
+            disconnect(error);
         }
     }
 
@@ -53,7 +64,7 @@ public final class PanelAgent {
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
         } catch (Exception | LinkageError error) {
-            System.err.println("[BIOMERIA] No se pudo conectar el panel: " + error);
+            disconnect(error);
         }
     }
 
@@ -63,8 +74,7 @@ public final class PanelAgent {
             try {
                 GamePanelBridge.tick(client);
             } catch (RuntimeException | LinkageError error) {
-                stopped = true;
-                System.err.println("[BIOMERIA] Se desconectó el panel: " + error);
+                disconnect(error);
             } finally {
                 pending.set(false);
             }

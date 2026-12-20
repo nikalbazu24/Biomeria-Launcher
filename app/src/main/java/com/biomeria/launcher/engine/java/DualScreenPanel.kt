@@ -182,6 +182,7 @@ private fun DualScreenPanel(
     var page by remember(bridge) { mutableStateOf(hud.panelHome.takeIf { it.canStart } ?: PanelPage.INVENTORY) }
     val mapSource = if (bridge?.portable == true) PanelMapSource.BIOMERIA else hud.panelMap
     var unavailable by remember(bridge) { mutableStateOf(bridge == null) }
+    var noTerrain by remember(bridge) { mutableStateOf(false) }
     var returnPage by remember { mutableStateOf<PanelPage?>(null) }
     var previousMenuPage by remember { mutableStateOf<PanelPage?>(null) }
     var inventory by remember(bridge) { mutableStateOf<PanelInventory?>(null) }
@@ -203,10 +204,12 @@ private fun DualScreenPanel(
         if (bridge == null) return@LaunchedEffect
         val history = PanelSnapshotHistory()
         while (true) {
-            val (snapshot, disconnected) = withContext(Dispatchers.IO) {
-                bridge.readSnapshot() to java.io.File(bridge.directory, "panel-unavailable").isFile
+            val (snapshot, disconnected, missingMap) = withContext(Dispatchers.IO) {
+                Triple(bridge.readSnapshot(), java.io.File(bridge.directory, "panel-unavailable").isFile,
+                    java.io.File(bridge.directory, "terrain-unavailable").isFile)
             }
             unavailable = disconnected
+            noTerrain = missingMap
             inventory = history.update(snapshot, SystemClock.elapsedRealtime())
             delay(120L)
         }
@@ -255,7 +258,7 @@ private fun DualScreenPanel(
     var slotQuery by remember(live?.generation, page) { mutableStateOf("") }
     var searchKey by remember(live?.generation, page) { mutableStateOf(PanelPadSlot(0)) }
     val craftingByRecipes = page == PanelPage.CRAFT && craftPadInput != null
-    val unfilteredRows = remember(bridge, live?.layout, page, customizing, craftingByRecipes) {
+    val unfilteredRows = remember(bridge, live?.layout, page, customizing, craftingByRecipes, unavailable) {
         when {
             customizing || craftingByRecipes || (!unavailable && live == null) -> emptyList()
             else -> panelPadRows(live?.layout, page)
@@ -478,7 +481,7 @@ private fun DualScreenPanel(
                 live == null -> Text("Entra a un mundo para conectar el panel.", color = Biomeria.colors.textPrimary,
                     style = PanelText.body)
                 showingMap -> MapDashboard(activity, bridge, live, controllerActive, interactive && menuPage == null,
-                    onHotbar, { mapPadInput = it }, fill)
+                    onHotbar, { mapPadInput = it }, fill, noTerrain)
                 page == PanelPage.MAP -> Column(fill, verticalArrangement = Arrangement.spacedBy(10.dp),
                     horizontalAlignment = Alignment.CenterHorizontally) {
                     val image = remember(pixels) {
@@ -595,7 +598,7 @@ private fun moveHubFocus(focus: Int, action: PanelPadAction): Int {
 private fun MapDashboard(
     activity: JavaGameActivity, bridge: DualScreenBridge, live: PanelInventory,
     controllerActive: Boolean, canSelect: Boolean, onHotbar: (Int) -> Unit,
-    onPad: (TerrainPadInput?) -> Unit, modifier: Modifier
+    onPad: (TerrainPadInput?) -> Unit, modifier: Modifier, noTerrain: Boolean
 ) {
     val prefs = remember(activity) { activity.getSharedPreferences("biomeria_java", 0) }
     var bar by remember { mutableIntStateOf(prefs.getInt("map-hotbar", 0).coerceIn(0, 2)) }
@@ -629,7 +632,13 @@ private fun MapDashboard(
                 color = Kit.gold, fontWeight = FontWeight.Bold, style = PanelText.detail)
         }
         if (bar == 1) MapHotbar(live, canSelect, onHotbar)
-        TerrainMapPane(bridge, Modifier.weight(1f).fillMaxWidth(), controllerActive = controllerActive, onPadInput = onPad)
+        if (noTerrain) {
+            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                Text("Mapa de terreno no disponible en esta sesión.", color = LocalPanelLook.current.ink, style = PanelText.body)
+            }
+        } else {
+            TerrainMapPane(bridge, Modifier.weight(1f).fillMaxWidth(), controllerActive = controllerActive, onPadInput = onPad, dashboard = true)
+        }
         if (bar == 0) MapHotbar(live, canSelect, onHotbar)
     }
 }

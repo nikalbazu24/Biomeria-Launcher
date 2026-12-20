@@ -61,7 +61,8 @@ internal fun TerrainMapPane(
     onPadInput: ((TerrainPadInput?) -> Unit)? = null,
     compactSpan: Float = 80f,
     compactMarks: Boolean = false,
-    compactCoords: Boolean = false
+    compactCoords: Boolean = false,
+    dashboard: Boolean = false
 ) {
     val directory = bridge.terrainDirectory ?: return
     val context = LocalContext.current
@@ -88,7 +89,7 @@ internal fun TerrainMapPane(
         return
     }
     key(player.scope) {
-        TerrainView(directory, player, entities, context, modifier, compact, controllerActive, onPadInput, compactSpan, compactMarks, compactCoords)
+        TerrainView(directory, player, entities, context, modifier, compact, controllerActive, onPadInput, compactSpan, compactMarks, compactCoords, dashboard)
     }
 }
 
@@ -104,7 +105,8 @@ private fun TerrainView(
     onPadInput: ((TerrainPadInput?) -> Unit)?,
     compactSpan: Float,
     compactMarks: Boolean,
-    compactCoords: Boolean
+    compactCoords: Boolean,
+    dashboard: Boolean
 ) {
     var view by remember(compactSpan) { mutableStateOf(TerrainCamera(player.x, player.z, if (compact) compactSpan else 112f)) }
     val camera = if (view.follow) view.copy(x = player.x, z = player.z) else view
@@ -292,7 +294,7 @@ private fun TerrainView(
             }
         }
         Column(Modifier.align(Alignment.TopStart).padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            MapLabel(if (compact) "N ↑" else "N ↑  ·  Rumbo ${mapHeading(player.yaw)}  ·  X ${floor(player.x).toInt()}  ·  Y ${floor(player.y).toInt()}  ·  Z ${floor(player.z).toInt()}")
+            MapLabel(if (compact || dashboard) "N ↑" else "N ↑  ·  Rumbo ${mapHeading(player.yaw)}  ·  X ${floor(player.x).toInt()}  ·  Y ${floor(player.y).toInt()}  ·  Z ${floor(player.z).toInt()}")
             if (active != null && !compact) MapLabel("${active.name} · ${active.distanceFrom(player)} bloques", Modifier.widthIn(max = 260.dp))
         }
         if (active != null && compact) {
